@@ -1,7 +1,3 @@
-mod app;
-mod plugins;
-mod states;
-
 fn main() {
-    app::run();
+    my_game::app::run();
 }

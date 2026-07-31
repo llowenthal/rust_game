@@ -1,4 +1,4 @@
-use super::player::{Health, Player};
+use crate::plugins::{Health, Player};
 use bevy::{prelude::*, text::FontSize};
 
 pub struct HudPlugin;

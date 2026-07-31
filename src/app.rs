@@ -1,9 +1,14 @@
 use avian3d::prelude::PhysicsPlugins;
 use bevy::prelude::*;
 use bevy::window::PresentMode;
+use lightyear::prelude::client::ClientPlugins;
 
-use crate::plugins::GamePlugins;
-use crate::states::GameState;
+use crate::{
+    client::ClientPlugin,
+    plugins::GamePlugins,
+    shared::{SharedPlugin, network::tick_duration},
+    states::GameState,
+};
 
 pub fn run() {
     App::new()
@@ -20,6 +25,24 @@ pub fn run() {
         }))
         .add_plugins(PhysicsPlugins::default())
         .init_state::<GameState>()
-        .add_plugins(GamePlugins)
+        // TEMPORARY LOADING-STATE CHANGE:
+        // Request Playing during Startup. Bevy applies the state
+        // transition after Startup finishes, so networking starts
+        // after the startup systems have completed.
+        .add_systems(Startup, finish_loading)
+        .add_plugins((
+            ClientPlugins {
+                tick_duration: tick_duration(),
+            },
+            SharedPlugin,
+            GamePlugins,
+            ClientPlugin,
+        ))
         .run();
+}
+
+fn finish_loading(mut next_state: ResMut<NextState<GameState>>) {
+    info!("Startup complete; entering GameState::Playing");
+
+    next_state.set(GameState::Playing);
 }

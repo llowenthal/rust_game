@@ -24,10 +24,39 @@ Do not immediately network:
 
 Your first goal should be only:
 
-- Start a server.
+- Start a server. [DONE]
 - Connect two clients.
 - Spawn one player per connection.
 - Each client controls only its own player.
 - Both clients see both players move.
 
 Once that works, everything else becomes incremental.
+
+- Register a client input message with Lightyear. [DONE]
+- Client reads keyboard and mouse input. [DONE]
+- Register PlayerInput with Lightyear. [DONE]
+- Client reads movement and jump input. [DONE]
+- Server marks the player as controlled by its connection. [DONE]
+- Replicate the player entity to the client. [DONE]
+- Client adds InputMarker to its controlled player. [DONE]
+- Client sends PlayerInput to the server. [DONE]
+- Server verifies received PlayerInput. [DONE]
+- Server identifies the player using PlayerOwner. [DONE]
+- Server applies movement to that player. [DONE]
+- Server replicates the player’s Transform. [DONE]
+- Client stops directly moving the authoritative transform. [DONE]
+- Add networked mouse-look input. [DONE]
+
+1. Add a simple authoritative floor collider to the server. [DONE]
+2. Add Avian rigid body, collider, and velocity to server players. [DONE]
+3. Replace direct Transform movement with LinearVelocity. [DONE]
+4. Implement server-side gravity. [DONE]
+5. Implement server-side jump. [DONE]
+6. Load the arena GLB on the authoritative server.
+7. Generate static trimesh colliders from its mesh hierarchy.
+8. Remove the temporary server floor after arena collision is proven.
+9. Improve grounded detection.
+10. Test two simultaneous clients.
+11. Render remote players.
+12. Add interpolation.
+13. Add prediction and reconciliation.
