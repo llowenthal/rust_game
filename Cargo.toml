@@ -14,3 +14,7 @@ avian3d = {
         "bevy_scene",
     ]
 }
+lightyear = {
+    version = "0.28",
+    features = ["udp", "netcode", "input_native"]
+}

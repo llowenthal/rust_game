@@ -1,20 +1,38 @@
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
 
-use super::player::Player;
+use lightyear::prelude::Controlled;
 
 pub struct CameraPlugin;
 
 impl Plugin for CameraPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_camera)
+        app.init_resource::<CameraLook>()
+            .add_systems(Startup, spawn_camera)
             .add_systems(Update, orbit_camera);
+    }
+}
+
+/// Current camera-look values.
+///
+/// Yaw will be sent to the server as the player's intended facing
+/// direction. Pitch remains client-only.
+#[derive(Resource, Debug)]
+pub struct CameraLook {
+    pub yaw: f32,
+    pub pitch: f32,
+}
+
+impl Default for CameraLook {
+    fn default() -> Self {
+        Self {
+            yaw: 0.0,
+            pitch: -0.4,
+        }
     }
 }
 
 #[derive(Component)]
 struct OrbitCamera {
-    yaw: f32,
-    pitch: f32,
     distance: f32,
     sensitivity: f32,
 }
@@ -23,8 +41,6 @@ fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
         OrbitCamera {
-            yaw: 0.0,
-            pitch: -0.4,
             distance: 10.0,
             sensitivity: 0.003,
         },
@@ -36,29 +52,30 @@ fn spawn_camera(mut commands: Commands) {
 fn orbit_camera(
     mouse_motion: Res<AccumulatedMouseMotion>,
     mouse_buttons: Res<ButtonInput<MouseButton>>,
-    player_query: Query<&Transform, With<Player>>,
-    mut camera_query: Query<(&mut Transform, &mut OrbitCamera), Without<Player>>,
+    player_query: Query<&Transform, With<Controlled>>,
+    mut camera_query: Query<(&mut Transform, &OrbitCamera), Without<Controlled>>,
+    mut camera_look: ResMut<CameraLook>,
 ) {
+    // Follow the replicated player controlled by this client.
     let Ok(player_transform) = player_query.single() else {
         return;
     };
 
-    let Ok((mut camera_transform, mut controller)) = camera_query.single_mut() else {
+    let Ok((mut camera_transform, controller)) = camera_query.single_mut() else {
         return;
     };
 
     if mouse_buttons.pressed(MouseButton::Right) {
-        controller.yaw -= mouse_motion.delta.x * controller.sensitivity;
+        camera_look.yaw -= mouse_motion.delta.x * controller.sensitivity;
 
-        controller.pitch -= mouse_motion.delta.y * controller.sensitivity;
+        camera_look.pitch -= mouse_motion.delta.y * controller.sensitivity;
 
-        controller.pitch = controller.pitch.clamp(-1.4, 1.2);
+        camera_look.pitch = camera_look.pitch.clamp(-1.4, 1.2);
     }
 
     let target = player_transform.translation + Vec3::Y;
-    //let target = Vec3::Y;
 
-    let rotation = Quat::from_euler(EulerRot::YXZ, controller.yaw, controller.pitch, 0.0);
+    let rotation = Quat::from_euler(EulerRot::YXZ, camera_look.yaw, camera_look.pitch, 0.0);
 
     let camera_offset = rotation * Vec3::new(0.0, 0.0, controller.distance);
 
