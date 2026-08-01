@@ -25,10 +25,10 @@ Do not immediately network:
 Your first goal should be only:
 
 - Start a server. [DONE]
-- Connect two clients.
-- Spawn one player per connection.
-- Each client controls only its own player.
-- Both clients see both players move.
+- Connect two clients. [DONE]
+- Spawn one player per connection. [DONE]
+- Each client controls only its own player. [DONE]
+- Both clients see both players move. [DONE]
 
 Once that works, everything else becomes incremental.
 
@@ -52,11 +52,10 @@ Once that works, everything else becomes incremental.
 3. Replace direct Transform movement with LinearVelocity. [DONE]
 4. Implement server-side gravity. [DONE]
 5. Implement server-side jump. [DONE]
-6. Load the arena GLB on the authoritative server.
-7. Generate static trimesh colliders from its mesh hierarchy.
-8. Remove the temporary server floor after arena collision is proven.
-9. Improve grounded detection.
-10. Test two simultaneous clients.
-11. Render remote players.
-12. Add interpolation.
-13. Add prediction and reconciliation.
+6. Load the arena GLB on the authoritative server. [DONE]
+7. Generate static trimesh colliders from its mesh hierarchy. [DONE]
+8. Remove the temporary server floor after arena collision is proven. [DONE]
+9. Improve grounded detection. [DONE]
+10. Test two simultaneous clients. [DONE]
+11. Render remote players. [DONE]
+12. Add interpolation. [DONE]

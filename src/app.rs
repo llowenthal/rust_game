@@ -1,6 +1,7 @@
 use avian3d::prelude::PhysicsPlugins;
-use bevy::prelude::*;
-use bevy::window::PresentMode;
+
+use bevy::{prelude::*, window::PresentMode};
+
 use lightyear::prelude::client::ClientPlugins;
 
 use crate::{
@@ -23,13 +24,13 @@ pub fn run() {
             }),
             ..default()
         }))
+        // Keep normal client-side Avian support for world
+        // loading and any remaining local physics features.
+        //
+        // Player movement itself remains authoritative
+        // on the dedicated server.
         .add_plugins(PhysicsPlugins::default())
         .init_state::<GameState>()
-        // TEMPORARY LOADING-STATE CHANGE:
-        // Request Playing during Startup. Bevy applies the state
-        // transition after Startup finishes, so networking starts
-        // after the startup systems have completed.
-        .add_systems(Startup, finish_loading)
         .add_plugins((
             ClientPlugins {
                 tick_duration: tick_duration(),
@@ -38,6 +39,10 @@ pub fn run() {
             GamePlugins,
             ClientPlugin,
         ))
+        // Request Playing during Startup. Bevy applies the
+        // transition after Startup completes, so networking
+        // begins after startup systems have run.
+        .add_systems(Startup, finish_loading)
         .run();
 }
 

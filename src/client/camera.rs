@@ -1,7 +1,5 @@
 use bevy::{input::mouse::AccumulatedMouseMotion, prelude::*};
 
-use lightyear::prelude::Controlled;
-
 pub struct CameraPlugin;
 
 impl Plugin for CameraPlugin {
@@ -12,9 +10,17 @@ impl Plugin for CameraPlugin {
     }
 }
 
+/// Marks the replicated player that belongs to this client.
+///
+/// This is a client-only component. It gives camera and UI systems
+/// a simple, reliable way to identify the local player without
+/// depending directly on Lightyear's internal ownership markers.
+#[derive(Component, Debug, Default)]
+pub struct LocalPlayer;
+
 /// Current camera-look values.
 ///
-/// Yaw will be sent to the server as the player's intended facing
+/// Yaw is sent to the server as the player's intended facing
 /// direction. Pitch remains client-only.
 #[derive(Resource, Debug)]
 pub struct CameraLook {
@@ -52,11 +58,10 @@ fn spawn_camera(mut commands: Commands) {
 fn orbit_camera(
     mouse_motion: Res<AccumulatedMouseMotion>,
     mouse_buttons: Res<ButtonInput<MouseButton>>,
-    player_query: Query<&Transform, With<Controlled>>,
-    mut camera_query: Query<(&mut Transform, &OrbitCamera), Without<Controlled>>,
+    player_query: Query<&Transform, With<LocalPlayer>>,
+    mut camera_query: Query<(&mut Transform, &OrbitCamera), Without<LocalPlayer>>,
     mut camera_look: ResMut<CameraLook>,
 ) {
-    // Follow the replicated player controlled by this client.
     let Ok(player_transform) = player_query.single() else {
         return;
     };
