@@ -3,17 +3,44 @@ use std::net::{Ipv4Addr, SocketAddr};
 use bevy::prelude::*;
 
 use lightyear::prelude::{
-    Authentication, Connect, Connected, Controlled, Disconnected, LinkStart, LocalAddr, Remote,
-    RemoteId, ReplicationReceiver, UdpIo,
+    Authentication, Connect, Connected, Controlled, Disconnected, Interpolated, LinkStart,
+    LocalAddr, Remote, RemoteId, ReplicationReceiver, UdpIo,
     client::{Client, NetcodeClient, NetcodeConfig},
     input::native::InputMarker,
 };
 
-use crate::shared::{
-    NetworkPlayer, NetworkTransform,
-    network::{PRIVATE_KEY, PROTOCOL_ID, server_client_addr},
-    protocol::PlayerInput,
+use crate::{
+    client::camera::LocalPlayer,
+    shared::{
+        NetworkPlayer, NetworkTransform,
+        network::{PRIVATE_KEY, PROTOCOL_ID, server_client_addr, tick_duration},
+        protocol::PlayerInput,
+    },
 };
+
+/// Stores the visual interpolation state for a replicated player.
+///
+/// Each newly received authoritative NetworkTransform becomes the next
+/// interpolation target.
+#[derive(Component, Debug)]
+pub struct RemoteTransformInterpolation {
+    pub start_translation: Vec3,
+    pub target_translation: Vec3,
+
+    pub start_rotation: Quat,
+    pub target_rotation: Quat,
+
+    pub elapsed: f32,
+    pub duration: f32,
+}
+
+/// Duration used to blend between authoritative server updates.
+///
+/// Two network ticks gives the interpolation a small buffer while
+/// avoiding the excessive delay of the previous fixed 100 ms value.
+fn interpolation_duration() -> f32 {
+    tick_duration().as_secs_f32() * 2.0
+}
 
 fn development_client_id() -> u64 {
     std::env::var("CLIENT_ID")
@@ -24,7 +51,6 @@ fn development_client_id() -> u64 {
 
 pub(super) fn start_client(mut commands: Commands) {
     let server_addr = server_client_addr();
-
     let client_id = development_client_id();
 
     // Port 0 asks the operating system to choose an available local UDP port.
@@ -42,7 +68,6 @@ pub(super) fn start_client(mut commands: Commands) {
 
     let client_entity = commands
         .spawn((
-            // Marks this entity as Lightyear's local client.
             Client::default(),
             netcode_client,
             UdpIo::default(),
@@ -51,12 +76,10 @@ pub(super) fn start_client(mut commands: Commands) {
         ))
         .id();
 
-    // Start the underlying UDP socket.
     commands.trigger(LinkStart {
         entity: client_entity,
     });
 
-    // Start the Netcode authentication handshake.
     commands.trigger(Connect {
         entity: client_entity,
     });
@@ -82,22 +105,30 @@ pub(super) fn log_client_disconnection(
     disconnected: Query<(Entity, &Disconnected), Added<Disconnected>>,
 ) {
     for (entity, reason) in &disconnected {
-        info!("CLIENT DISCONNECTED: entity={entity:?}, reason={reason:?}");
+        info!(
+            "CLIENT DISCONNECTED: entity={entity:?}, \
+             reason={reason:?}"
+        );
     }
 }
 
-/// Verifies that the server player was replicated to this client
-/// and marked as locally controlled.
+/// Logs when the locally owned replicated player receives Lightyear's
+/// Controlled marker.
 pub(super) fn log_controlled_player(controlled_players: Query<Entity, Added<Controlled>>) {
     for entity in &controlled_players {
-        info!("CLIENT: received controlled player entity={entity:?}");
+        info!(
+            "CLIENT: received controlled player \
+             entity={entity:?}"
+        );
     }
 }
 
-/// Adds Lightyear's input marker to the player controlled by this client.
+/// Adds input routing and the client-only LocalPlayer marker to the
+/// replicated player owned by this client.
 ///
-/// Once this marker is present, our buffer_player_input system can write
-/// PlayerInput into the player's ActionState.
+/// InputMarker lets Lightyear buffer and send PlayerInput.
+/// LocalPlayer lets camera and UI systems reliably identify this
+/// client's player.
 pub(super) fn prepare_controlled_player_input(
     controlled_players: Query<Entity, Added<Controlled>>,
     mut commands: Commands,
@@ -105,173 +136,212 @@ pub(super) fn prepare_controlled_player_input(
     for entity in &controlled_players {
         commands
             .entity(entity)
-            .insert(InputMarker::<PlayerInput>::default());
+            .insert((InputMarker::<PlayerInput>::default(), LocalPlayer));
 
         info!(
             "CLIENT: received controlled player {entity:?}; \
-             added InputMarker<PlayerInput>"
+             added InputMarker<PlayerInput> and LocalPlayer"
         );
     }
 }
 
 /// Confirms that a server player entity has been replicated to this client.
-///
-/// We deliberately query NetworkPlayer rather than Controlled so we can
-/// distinguish basic replication from ownership/control setup.
 pub(super) fn log_replicated_player_spawn(
-    players: Query<(Entity, &NetworkPlayer, Has<Controlled>), Added<NetworkPlayer>>,
+    players: Query<
+        (Entity, &NetworkPlayer, Has<Controlled>, Has<Interpolated>),
+        Added<NetworkPlayer>,
+    >,
 ) {
-    for (entity, network_player, is_controlled) in &players {
+    for (entity, network_player, is_controlled, is_interpolated) in &players {
         info!(
-            "CLIENT: received replicated player entity={entity:?}, \
-             owner={:?}, controlled={is_controlled}",
-            network_player.0
+            "CLIENT: received replicated player \
+             entity={entity:?}, owner={:?}, \
+             controlled={is_controlled}, \
+             interpolated={is_interpolated}",
+            network_player.0,
         );
     }
 }
 
 /// Logs every entity Lightyear creates through replication.
-///
-/// This does not depend on NetworkPlayer or Controlled, so it tells us
-/// whether basic entity replication is occurring at all.
 pub(super) fn log_any_remote_entity(
     remote_entities: Query<
         (
             Entity,
             Has<NetworkPlayer>,
             Has<Controlled>,
+            Has<Interpolated>,
             Has<InputMarker<PlayerInput>>,
         ),
         Added<Remote>,
     >,
 ) {
-    for (entity, network_player, controlled, input_marker) in &remote_entities {
+    for (entity, network_player, controlled, interpolated, input_marker) in &remote_entities {
         info!(
             "CLIENT REMOTE ENTITY: entity={entity:?}, \
              network_player={network_player}, \
              controlled={controlled}, \
+             interpolated={interpolated}, \
              input_marker={input_marker}"
         );
     }
 }
 
-/// Copies the authoritative position received from the server into
-/// the replicated client's local Bevy Transform.
-/// Copies the authoritative position and rotation received from the
-/// server into the replicated client's local Bevy Transform.
-pub(super) fn apply_network_transform(
+/// Adds a visual mesh to every interpolated player.
+///
+/// The locally controlled player is blue. Other players are red.
+pub(super) fn add_interpolated_player_visual(
+    trigger: On<Add, (NetworkPlayer, Interpolated)>,
+    mut commands: Commands,
+    players: Query<(&NetworkPlayer, Has<Controlled>), With<Interpolated>>,
+    mut meshes: ResMut<Assets<Mesh>>,
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    let entity = trigger.entity;
+
+    let Ok((network_player, is_controlled)) = players.get(entity) else {
+        return;
+    };
+
+    let color = if is_controlled {
+        // Local player.
+        Color::srgb(0.1, 0.25, 0.8)
+    } else {
+        // Remote player.
+        Color::srgb(0.8, 0.15, 0.15)
+    };
+
+    commands.entity(entity).insert((
+        Mesh3d(meshes.add(Cuboid::new(0.8, 1.8, 1.2))),
+        MeshMaterial3d(materials.add(StandardMaterial {
+            base_color: color,
+            ..default()
+        })),
+        Name::new(format!("Interpolated Player {:?}", network_player.0)),
+    ));
+
+    info!(
+        "CLIENT: added interpolated visual \
+         entity={entity:?}, owner={:?}, \
+         controlled={is_controlled}",
+        network_player.0,
+    );
+}
+
+/// Confirms that Lightyear created an interpolated player copy.
+pub(super) fn log_interpolated_player_spawn(
+    trigger: On<Add, Interpolated>,
+    players: Query<&NetworkPlayer>,
+) {
+    let entity = trigger.entity;
+
+    let Ok(player) = players.get(entity) else {
+        return;
+    };
+
+    info!(
+        "CLIENT: interpolated player spawned: \
+         entity={entity:?}, owner={:?}",
+        player.0,
+    );
+}
+
+/// Converts each newly received authoritative NetworkTransform into
+/// a new visual interpolation target.
+pub(super) fn update_interpolation_targets(
     mut commands: Commands,
     mut players: Query<
-        (Entity, &NetworkTransform, Option<&mut Transform>),
-        Changed<NetworkTransform>,
+        (
+            Entity,
+            &NetworkTransform,
+            Option<&Transform>,
+            Option<&mut RemoteTransformInterpolation>,
+        ),
+        (With<Interpolated>, Changed<NetworkTransform>),
     >,
 ) {
-    for (entity, network_transform, local_transform) in &mut players {
-        let translation = network_transform.translation();
-        let rotation = network_transform.rotation();
+    let duration = interpolation_duration();
 
-        if let Some(mut transform) = local_transform {
-            transform.translation = translation;
-            transform.rotation = rotation;
+    for (entity, network_transform, current_transform, interpolation) in &mut players {
+        let target_translation = network_transform.translation();
+
+        let target_rotation = network_transform.rotation();
+
+        if let Some(transform) = current_transform {
+            if let Some(mut interpolation) = interpolation {
+                interpolation.start_translation = transform.translation;
+
+                interpolation.target_translation = target_translation;
+
+                interpolation.start_rotation = transform.rotation;
+
+                interpolation.target_rotation = target_rotation;
+
+                interpolation.elapsed = 0.0;
+                interpolation.duration = duration;
+            } else {
+                commands
+                    .entity(entity)
+                    .insert(RemoteTransformInterpolation {
+                        start_translation: transform.translation,
+
+                        target_translation,
+
+                        start_rotation: transform.rotation,
+
+                        target_rotation,
+
+                        elapsed: 0.0,
+                        duration,
+                    });
+            }
         } else {
+            // First authoritative transform received.
             commands.entity(entity).insert((
                 Transform {
-                    translation,
-                    rotation,
+                    translation: target_translation,
+                    rotation: target_rotation,
                     ..default()
                 },
                 GlobalTransform::default(),
+                RemoteTransformInterpolation {
+                    start_translation: target_translation,
+
+                    target_translation,
+
+                    start_rotation: target_rotation,
+
+                    target_rotation,
+
+                    elapsed: 0.0,
+                    duration,
+                },
             ));
         }
     }
 }
 
-/// Temporary diagnostic showing the latest authoritative position
-/// received from the server.
-pub(super) fn log_network_transform(
-    players: Query<(Entity, &NetworkPlayer, &NetworkTransform)>,
+/// Smoothly moves interpolated players toward the latest
+/// authoritative server transform.
+pub(super) fn interpolate_player_transforms(
     time: Res<Time>,
-    mut timer: Local<Option<Timer>>,
+    mut players: Query<(&mut Transform, &mut RemoteTransformInterpolation), With<Interpolated>>,
 ) {
-    let timer = timer.get_or_insert_with(|| Timer::from_seconds(0.5, TimerMode::Repeating));
+    for (mut transform, mut interpolation) in &mut players {
+        interpolation.elapsed += time.delta_secs();
 
-    timer.tick(time.delta());
-
-    if !timer.just_finished() {
-        return;
-    }
-
-    for (entity, player, network_transform) in &players {
-        info!(
-            "CLIENT AUTHORITATIVE POSITION: entity={entity:?}, \
-             owner={:?}, position={:?}",
-            player.0,
-            network_transform.translation(),
-        );
-    }
-}
-
-/// Adds the local visual components to the replicated player entity.
-///
-/// The server owns movement and position. The client only adds rendering.
-// pub(super) fn add_player_visual(
-//     mut commands: Commands,
-//     players: Query<Entity, Added<Controlled>>,
-//     mut meshes: ResMut<Assets<Mesh>>,
-//     mut materials: ResMut<Assets<StandardMaterial>>,
-// ) {
-//     for entity in &players {
-//         commands.entity(entity).insert((
-//             //Mesh3d(meshes.add(Capsule3d::new(0.5, 1.0))),
-//             Mesh3d(meshes.add(Cuboid::new(0.8, 1.8, 1.2))),
-//             MeshMaterial3d(materials.add(StandardMaterial {
-//                 base_color: Color::srgb(0.1, 0.25, 0.8),
-//                 ..default()
-//             })),
-//             Name::new("Network Player"),
-//         ));
-
-//         info!("CLIENT: added visual to controlled player {entity:?}");
-//     }
-// }
-pub(super) fn add_player_visual(
-    mut commands: Commands,
-    players: Query<
-        (
-            Entity,
-            &NetworkPlayer,
-            Has<Controlled>,
-        ),
-        Added<NetworkPlayer>,
-    >,
-    mut meshes: ResMut<Assets<Mesh>>,
-    mut materials: ResMut<Assets<StandardMaterial>>,
-) {
-    for (entity, network_player, is_controlled) in &players {
-        let color = if is_controlled {
-            // Local player.
-            Color::srgb(0.1, 0.25, 0.8)
+        let fraction = if interpolation.duration > 0.0 {
+            (interpolation.elapsed / interpolation.duration).clamp(0.0, 1.0)
         } else {
-            // Remote player.
-            Color::srgb(0.8, 0.15, 0.15)
+            1.0
         };
 
-        commands.entity(entity).insert((
-            Mesh3d(meshes.add(Cuboid::new(0.8, 1.8, 1.2))),
-            MeshMaterial3d(materials.add(StandardMaterial {
-                base_color: color,
-                ..default()
-            })),
-            Name::new(format!(
-                "Network Player {:?}",
-                network_player.0
-            )),
-        ));
+        transform.translation = interpolation
+            .start_translation
+            .lerp(interpolation.target_translation, fraction);
 
-        info!(
-            "CLIENT: added visual to player {entity:?}, \
-             owner={:?}, controlled={is_controlled}",
-            network_player.0
-        );
+        transform.rotation = interpolation
+            .start_rotation
+            .slerp(interpolation.target_rotation, fraction);
     }
 }
