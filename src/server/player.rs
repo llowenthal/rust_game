@@ -7,8 +7,11 @@ use lightyear::prelude::{
 };
 
 use crate::{
-    plugins::{Player, PlayerOwner},
-    shared::{NetworkPlayer, NetworkTransform, PlayerInput, apply_player_movement},
+    plugins::{Health, Player, PlayerOwner},
+    shared::{
+        CurrentTarget, NetworkPlayer, NetworkTransform, PlayerInput, TargetableId,
+        apply_player_movement,
+    },
 };
 
 /// Spawns an authoritative physics player when a client connects.
@@ -25,47 +28,74 @@ pub(super) fn spawn_player_for_client(
 
     let initial_transform = Transform::from_xyz(0.0, 15.0, 0.0);
 
+    // For players, use the network peer ID as the stable
+    // targetable gameplay ID.
+    //
+    // NPCs/enemies can use separately allocated IDs later.
+    let targetable_id = TargetableId(match remote_id.0 {
+        lightyear::prelude::PeerId::Netcode(id) => id,
+        _ => {
+            warn!(
+                "SERVER: unsupported PeerId for targetable player: {:?}",
+                remote_id.0
+            );
+
+            return;
+        }
+    });
+
     let player_entity = commands
         .spawn((
+            // Gameplay identity.
             Player,
             NetworkPlayer(remote_id.0),
             PlayerOwner(remote_id.0),
+            // Targeting.
+            targetable_id,
+            CurrentTarget::default(),
+            // Authoritative health.
+            Health::new(100.0),
+            // Transform state.
             initial_transform,
             GlobalTransform::default(),
-            // Serializable authoritative movement state.
+            // Serializable movement state sent to clients.
             NetworkTransform::from_transform(&initial_transform),
-            // Server-authoritative physics.
-            RigidBody::Dynamic,
-            SleepingDisabled,
-            Collider::capsule(0.5, 1.0),
-            LinearVelocity::ZERO,
-            // Ground detection.
-            ShapeCaster::new(
-                Collider::sphere(0.4),
-                Vec3::new(0.0, -1.0, 0.0),
-                Quat::IDENTITY,
-                Dir3::NEG_Y,
-            )
-            .with_max_distance(0.25)
-            .with_max_hits(1),
-            LockedAxes::new().lock_rotation_x().lock_rotation_z(),
-            // Replicate the authoritative entity to every client.
-            Replicate::to_clients(NetworkTarget::All),
-            // Every client renders an interpolated copy.
-            InterpolationTarget::to_clients(NetworkTarget::All),
-            // Route this client's PlayerInput to this server entity.
-            ControlledBy {
-                owner: connection_entity,
-                lifetime: Default::default(),
-            },
         ))
         .id();
 
+    // Add authoritative physics separately so the spawn bundle
+    // does not exceed Bevy's tuple Bundle limit.
+    commands.entity(player_entity).insert((
+        RigidBody::Dynamic,
+        SleepingDisabled,
+        Collider::capsule(0.5, 1.0),
+        LinearVelocity::ZERO,
+        ShapeCaster::new(
+            Collider::sphere(0.4),
+            Vec3::new(0.0, -1.0, 0.0),
+            Quat::IDENTITY,
+            Dir3::NEG_Y,
+        )
+        .with_max_distance(0.25)
+        .with_max_hits(1),
+        LockedAxes::new().lock_rotation_x().lock_rotation_z(),
+    ));
+
+    // Add networking components separately.
+    commands.entity(player_entity).insert((
+        Replicate::to_clients(NetworkTarget::All),
+        InterpolationTarget::to_clients(NetworkTarget::All),
+        ControlledBy {
+            owner: connection_entity,
+            lifetime: Default::default(),
+        },
+    ));
+
     info!(
         "SERVER: spawned player {player_entity:?} \
-         for client {:?} using connection entity \
-         {connection_entity:?}",
-        remote_id.0,
+         for client {:?}, targetable_id={:?}, \
+         connection={connection_entity:?}",
+        remote_id.0, targetable_id,
     );
 }
 
@@ -87,12 +117,12 @@ pub(super) fn apply_player_input(
 
         let is_grounded = apply_player_movement(input, &mut rotation, &mut velocity, ground_hits);
 
-        if input.jump && is_grounded {
-            info!(
-                "SERVER JUMP: owner={:?}, velocity_y={}",
-                owner.0, velocity.y,
-            );
-        }
+        // if input.jump && is_grounded {
+        //     info!(
+        //         "SERVER JUMP: owner={:?}, velocity_y={}",
+        //         owner.0, velocity.y,
+        //     );
+        // }
 
         trace!(
             "SERVER PHYSICS: owner={:?}, \

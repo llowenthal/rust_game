@@ -2,6 +2,7 @@ mod app;
 mod diagnostics;
 mod network;
 mod player;
+mod targeting;
 mod world;
 
 use bevy::prelude::*;
@@ -9,14 +10,13 @@ use lightyear::prelude::ReplicationMetadata;
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
 
-use diagnostics::{
-    log_replicated_server_players, log_server_connections, log_server_disconnections,
-    log_server_player_positions, verify_received_player_input,
-};
+use diagnostics::{log_server_connections, log_server_disconnections};
 
 use network::{enable_replication_for_client, start_server};
 
 use player::{apply_player_input, spawn_player_for_client, sync_network_transforms};
+
+use targeting::handle_target_requests;
 
 use world::spawn_server_arena;
 
@@ -39,20 +39,13 @@ impl Plugin for ServerPlugin {
         app.add_systems(
             Update,
             (
+                handle_target_requests,
                 log_server_connections,
-                log_replicated_server_players,
                 log_server_disconnections,
-                log_server_player_positions,
             ),
         );
 
-        app.add_systems(
-            FixedUpdate,
-            (
-                verify_received_player_input,
-                apply_player_input.after(verify_received_player_input),
-            ),
-        );
+        app.add_systems(FixedUpdate, apply_player_input);
 
         // Copy Avian's completed authoritative Transform into the
         // serializable NetworkTransform sent to clients.

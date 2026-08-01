@@ -5,6 +5,7 @@ mod connect_screen;
 mod hud;
 mod input;
 mod network;
+mod targeting;
 
 use bevy::prelude::*;
 
@@ -12,7 +13,7 @@ use crate::{shared::ProtocolPlugin, states::GameState};
 
 use connect_screen::ConnectScreenPlugin;
 
-use input::{PendingPlayerInput, buffer_player_input, collect_player_input, log_player_input};
+use input::{PendingPlayerInput, buffer_player_input, collect_player_input};
 
 use network::{
     add_interpolated_player_visual, interpolate_player_transforms, log_any_remote_entity,
@@ -20,6 +21,8 @@ use network::{
     log_interpolated_player_spawn, log_replicated_player_spawn, prepare_controlled_player_input,
     update_interpolation_targets,
 };
+
+use targeting::select_target_on_click;
 
 pub use camera::CameraPlugin;
 pub use hud::HudPlugin;
@@ -45,12 +48,10 @@ impl Plugin for ClientPlugin {
                 // Add InputMarker and LocalPlayer to the player
                 // controlled by this client.
                 prepare_controlled_player_input,
-                // Convert new authoritative transforms into
-                // interpolation targets.
+                // Convert authoritative transforms into interpolation targets.
                 update_interpolation_targets,
-                log_player_input
-                    .after(collect_player_input)
-                    .run_if(in_state(GameState::Playing)),
+                // Convert left-clicks into TargetRequest messages.
+                select_target_on_click.run_if(in_state(GameState::Playing)),
             ),
         );
 

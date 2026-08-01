@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-bevy = "0.19"
+bevy = { version = "0.19", features = ["system_clipboard"] }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.10"
@@ -22,3 +22,8 @@ lightyear = { version = "0.28", features = [
     "interpolation",
 ] }
 
+arboard = {
+    version = "3.6.1",
+    default-features = false,
+    features = ["wayland-data-control"],
+}

@@ -12,11 +12,17 @@ impl Plugin for CameraPlugin {
 
 /// Marks the replicated player that belongs to this client.
 ///
-/// This is a client-only component. It gives camera and UI systems
-/// a simple, reliable way to identify the local player without
-/// depending directly on Lightyear's internal ownership markers.
+/// This is a client-only component used by camera, HUD, and other
+/// local-player systems.
 #[derive(Component, Debug, Default)]
 pub struct LocalPlayer;
+
+/// Marks the primary gameplay camera.
+///
+/// The targeting system will use this camera to convert the mouse
+/// cursor position into a world-space ray.
+#[derive(Component, Debug, Default)]
+pub struct MainCamera;
 
 /// Current camera-look values.
 ///
@@ -46,6 +52,7 @@ struct OrbitCamera {
 fn spawn_camera(mut commands: Commands) {
     commands.spawn((
         Camera3d::default(),
+        MainCamera,
         OrbitCamera {
             distance: 10.0,
             sensitivity: 0.003,
@@ -59,7 +66,10 @@ fn orbit_camera(
     mouse_motion: Res<AccumulatedMouseMotion>,
     mouse_buttons: Res<ButtonInput<MouseButton>>,
     player_query: Query<&Transform, With<LocalPlayer>>,
-    mut camera_query: Query<(&mut Transform, &OrbitCamera), Without<LocalPlayer>>,
+    mut camera_query: Query<
+        (&mut Transform, &OrbitCamera),
+        (With<MainCamera>, Without<LocalPlayer>),
+    >,
     mut camera_look: ResMut<CameraLook>,
 ) {
     let Ok(player_transform) = player_query.single() else {
@@ -85,5 +95,6 @@ fn orbit_camera(
     let camera_offset = rotation * Vec3::new(0.0, 0.0, controller.distance);
 
     camera_transform.translation = target + camera_offset;
+
     camera_transform.look_at(target, Vec3::Y);
 }

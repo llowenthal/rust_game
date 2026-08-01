@@ -1,21 +1,18 @@
-// src/client/input.rs
-
 use bevy::prelude::*;
 
 use lightyear::prelude::input::native::{ActionState, InputMarker};
 
-use crate::shared::PlayerInput;
+use crate::{client::camera::CameraLook, shared::PlayerInput};
 
-use crate::client::camera::CameraLook;
-
-/// The latest input collected from the local player.
+/// The latest movement input collected from the local player.
 ///
-/// This is only a temporary staging area. A later system will
-/// read this resource and send it to Lightyear.
+/// This is a temporary staging area. `buffer_player_input` copies
+/// the value into Lightyear's ActionState for transmission to the
+/// authoritative server.
 #[derive(Resource, Debug, Default)]
 pub struct PendingPlayerInput(pub PlayerInput);
 
-/// Read the keyboard each frame and build a PlayerInput.
+/// Reads local movement controls each frame and builds PlayerInput.
 pub fn collect_player_input(
     keyboard: Res<ButtonInput<KeyCode>>,
     camera_look: Res<CameraLook>,
@@ -41,36 +38,20 @@ pub fn collect_player_input(
 
     pending_input.0 = PlayerInput {
         movement: movement.normalize_or_zero(),
+
         jump: keyboard.just_pressed(KeyCode::Space),
 
-        // Send the camera's horizontal direction to the server.
+        // The server uses camera yaw as the player's
+        // authoritative facing direction.
         yaw: camera_look.yaw,
     };
 }
 
-/// Temporary debugging system.
+/// Copies the latest local movement input into Lightyear's
+/// ActionState.
 ///
-/// Prints the collected input every half-second so we can verify
-/// that keyboard input is being collected correctly.
-pub fn log_player_input(
-    input: Res<PendingPlayerInput>,
-    time: Res<Time>,
-    mut timer: Local<Option<Timer>>,
-) {
-    let timer = timer.get_or_insert_with(|| Timer::from_seconds(0.5, TimerMode::Repeating));
-
-    timer.tick(time.delta());
-
-    if timer.just_finished() {
-        info!("Collected player input: {:?}", input.0);
-    }
-}
-
-/// Copies the most recently collected keyboard input into Lightyear's
-/// ActionState component.
-///
-/// Lightyear buffers this value for the current fixed-network tick and
-/// handles transmitting it to the server.
+/// Lightyear buffers and transmits this input to the authoritative
+/// server on the networking tick.
 pub fn buffer_player_input(
     pending_input: Res<PendingPlayerInput>,
     mut input_entities: Query<&mut ActionState<PlayerInput>, With<InputMarker<PlayerInput>>>,
