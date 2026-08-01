@@ -5,10 +5,12 @@ use lightyear::prelude::{MessageSender, client::Client};
 use crate::{
     client::{
         camera::LocalPlayer,
-        hud::components::{GameplayHud, PlayerHealthBarFill, PlayerHealthFrame, PlayerHealthText},
+        hud::components::{
+            GameplayHud, PlayerHealthBarFill, PlayerHealthFrame, PlayerHealthText, PlayerNameText,
+        },
     },
     plugins::Health,
-    shared::{TargetRequest, TargetableId, TargetingChannel},
+    shared::{PlayerProfile, TargetRequest, TargetableId, TargetingChannel},
 };
 
 pub(super) fn spawn_player_frame(commands: &mut Commands) {
@@ -43,6 +45,7 @@ pub(super) fn spawn_player_frame(commands: &mut Commands) {
         Name::new("Player Health Frame"),
         children![
             (
+                PlayerNameText,
                 Text::new("Player"),
                 TextFont {
                     font_size: FontSize::Px(18.0),
@@ -116,30 +119,32 @@ pub(super) fn spawn_player_frame(commands: &mut Commands) {
     ));
 }
 
-/// Keeps the local player's health frame synchronized with
-/// authoritative replicated Health.
-pub(super) fn update_player_health(
-    player_query: Query<&Health, With<LocalPlayer>>,
+/// Keeps the local player's HUD frame synchronized with the
+/// server-authoritative replicated profile and health.
+pub(super) fn update_player_frame(
+    player_query: Query<(&PlayerProfile, &Health), With<LocalPlayer>>,
+
+    mut name_query: Query<&mut Text, (With<PlayerNameText>, Without<PlayerHealthText>)>,
 
     mut fill_query: Query<&mut Node, With<PlayerHealthBarFill>>,
 
-    mut text_query: Query<&mut Text, With<PlayerHealthText>>,
+    mut health_text_query: Query<&mut Text, (With<PlayerHealthText>, Without<PlayerNameText>)>,
 ) {
-    let Ok(health) = player_query.single() else {
+    let Ok((profile, health)) = player_query.single() else {
         return;
     };
 
-    let Ok(mut fill) = fill_query.single_mut() else {
-        return;
-    };
+    if let Ok(mut name_text) = name_query.single_mut() {
+        name_text.0 = profile.username.clone();
+    }
 
-    fill.width = percent(health.percentage() * 100.0);
+    if let Ok(mut fill) = fill_query.single_mut() {
+        fill.width = percent(health.percentage() * 100.0);
+    }
 
-    let Ok(mut text) = text_query.single_mut() else {
-        return;
-    };
-
-    text.0 = format!("{:.0} / {:.0}", health.current, health.maximum,);
+    if let Ok(mut health_text) = health_text_query.single_mut() {
+        health_text.0 = format!("{:.0} / {:.0}", health.current, health.maximum,);
+    }
 }
 
 /// Clicking the local player's HUD frame requests that the

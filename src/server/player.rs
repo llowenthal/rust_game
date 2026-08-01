@@ -9,8 +9,8 @@ use lightyear::prelude::{
 use crate::{
     plugins::{Health, Player, PlayerOwner},
     shared::{
-        CurrentTarget, NetworkPlayer, NetworkTransform, PlayerInput, TargetableId,
-        apply_player_movement,
+        CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput, PlayerProfile,
+        TargetableId, apply_player_movement,
     },
 };
 
@@ -50,6 +50,14 @@ pub(super) fn spawn_player_for_client(
             Player,
             NetworkPlayer(remote_id.0),
             PlayerOwner(remote_id.0),
+            // Temporary authoritative profile.
+            //
+            // This is replaced when the client submits its selected
+            // username and class after connecting.
+            PlayerProfile {
+                username: format!("Player {}", targetable_id.0,),
+                class: PlayerClass::Dps,
+            },
             // Targeting.
             targetable_id,
             CurrentTarget::default(),
@@ -116,13 +124,6 @@ pub(super) fn apply_player_input(
         let input = &action_state.0;
 
         let is_grounded = apply_player_movement(input, &mut rotation, &mut velocity, ground_hits);
-
-        // if input.jump && is_grounded {
-        //     info!(
-        //         "SERVER JUMP: owner={:?}, velocity_y={}",
-        //         owner.0, velocity.y,
-        //     );
-        // }
 
         trace!(
             "SERVER PHYSICS: owner={:?}, \

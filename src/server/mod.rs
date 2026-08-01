@@ -2,6 +2,7 @@ mod app;
 mod diagnostics;
 mod network;
 mod player;
+mod profile;
 mod targeting;
 mod world;
 
@@ -9,6 +10,8 @@ use bevy::prelude::*;
 use lightyear::prelude::ReplicationMetadata;
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
+
+use profile::handle_player_profile_requests;
 
 use diagnostics::{log_server_connections, log_server_disconnections};
 
@@ -39,6 +42,7 @@ impl Plugin for ServerPlugin {
         app.add_systems(
             Update,
             (
+                handle_player_profile_requests,
                 handle_target_requests,
                 log_server_connections,
                 log_server_disconnections,

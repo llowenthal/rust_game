@@ -7,8 +7,9 @@ pub mod protocol;
 pub use movement::apply_player_movement;
 
 pub use protocol::{
-    CurrentTarget, NetworkPlayer, NetworkTransform, PlayerInput, ProtocolPlugin, TargetRequest,
-    TargetableId, TargetingChannel,
+    CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput, PlayerProfile,
+    PlayerProfileChannel, PlayerProfileRequest, ProtocolPlugin, TargetRequest, TargetableId,
+    TargetingChannel,
 };
 
 pub struct SharedPlugin;

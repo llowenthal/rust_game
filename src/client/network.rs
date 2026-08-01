@@ -4,15 +4,16 @@ use bevy::prelude::*;
 
 use lightyear::prelude::{
     Authentication, Connect, Connected, Controlled, Disconnected, Interpolated, LinkStart,
-    LocalAddr, Remote, RemoteId, ReplicationReceiver, UdpIo,
+    LocalAddr, MessageSender, Remote, RemoteId, ReplicationReceiver, UdpIo,
     client::{Client, NetcodeClient, NetcodeConfig},
     input::native::InputMarker,
 };
 
 use crate::{
-    client::camera::LocalPlayer,
+    client::{camera::LocalPlayer, connect_screen::ClientProfile},
     shared::{
-        NetworkPlayer, NetworkTransform,
+        NetworkPlayer, NetworkTransform, PlayerClass, PlayerProfile, PlayerProfileChannel,
+        PlayerProfileRequest,
         network::{PRIVATE_KEY, PROTOCOL_ID, tick_duration},
         protocol::PlayerInput,
     },
@@ -195,29 +196,37 @@ pub(super) fn log_any_remote_entity(
     }
 }
 
-/// Adds a visual mesh to every interpolated player.
+/// Color comes entirely from the server-authoritative PlayerProfile:
 ///
-/// The locally controlled player is blue. Other players are red.
+/// Tank   = blue
+/// Healer = green
+/// DPS    = yellow
 pub(super) fn add_interpolated_player_visual(
     trigger: On<Add, (NetworkPlayer, Interpolated)>,
+
     mut commands: Commands,
-    players: Query<(&NetworkPlayer, Has<Controlled>), With<Interpolated>>,
+
+    players: Query<(&NetworkPlayer, Option<&PlayerProfile>), With<Interpolated>>,
+
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let entity = trigger.entity;
 
-    let Ok((network_player, is_controlled)) = players.get(entity) else {
+    let Ok((network_player, profile)) = players.get(entity) else {
         return;
     };
 
-    let color = if is_controlled {
-        // Local player.
-        Color::srgb(0.1, 0.25, 0.8)
-    } else {
-        // Remote player.
-        Color::srgb(0.8, 0.15, 0.15)
-    };
+    // A profile should normally already exist because the server
+    // spawns players with a temporary profile. Gray is simply a
+    // safe fallback while replication catches up.
+    let color = profile
+        .map(|profile| player_class_color(profile.class))
+        .unwrap_or(Color::srgb(0.40, 0.40, 0.40));
+
+    let display_name = profile
+        .map(|profile| profile.username.as_str())
+        .unwrap_or("Unknown");
 
     commands.entity(entity).insert((
         Mesh3d(meshes.add(Cuboid::new(0.8, 1.8, 1.2))),
@@ -225,14 +234,13 @@ pub(super) fn add_interpolated_player_visual(
             base_color: color,
             ..default()
         })),
-        Name::new(format!("Interpolated Player {:?}", network_player.0)),
+        Name::new(format!("{} ({:?})", display_name, network_player.0,)),
     ));
 
     info!(
         "CLIENT: added interpolated visual \
-         entity={entity:?}, owner={:?}, \
-         controlled={is_controlled}",
-        network_player.0,
+         entity={entity:?}, player='{}'",
+        display_name,
     );
 }
 
@@ -351,5 +359,79 @@ pub(super) fn interpolate_player_transforms(
         transform.rotation = interpolation
             .start_rotation
             .slerp(interpolation.target_rotation, fraction);
+    }
+}
+
+/// Sends the username and class selected on the connect screen
+/// to the authoritative server once the connection succeeds.
+///
+/// The server validates this request and stores the resulting
+/// PlayerProfile on the authoritative player entity.
+pub(super) fn send_player_profile_on_connect(
+    profile: Res<ClientProfile>,
+
+    mut clients: Query<&mut MessageSender<PlayerProfileRequest>, (With<Client>, Added<Connected>)>,
+) {
+    for mut sender in &mut clients {
+        let request = PlayerProfileRequest {
+            username: profile.username.clone(),
+            class: profile.class,
+        };
+
+        sender.send::<PlayerProfileChannel>(request);
+
+        info!(
+            "PROFILE: submitted username='{}', class={}",
+            profile.username,
+            profile.class.label(),
+        );
+    }
+}
+
+fn player_class_color(class: PlayerClass) -> Color {
+    match class {
+        PlayerClass::Tank => {
+            // Blue
+            Color::srgb(0.10, 0.30, 0.90)
+        }
+
+        PlayerClass::Healer => {
+            // Green
+            Color::srgb(0.10, 0.75, 0.25)
+        }
+
+        PlayerClass::Dps => {
+            // Yellow
+            Color::srgb(0.90, 0.75, 0.10)
+        }
+    }
+}
+
+/// Updates an existing player's visual whenever the server changes
+/// its authoritative PlayerProfile.
+///
+/// This handles the transition from the temporary spawn profile to
+/// the username/class submitted by the client.
+pub(super) fn update_player_profile_visuals(
+    players: Query<
+        (&PlayerProfile, &MeshMaterial3d<StandardMaterial>),
+        (With<Interpolated>, Changed<PlayerProfile>),
+    >,
+
+    mut materials: ResMut<Assets<StandardMaterial>>,
+) {
+    for (profile, material_handle) in &players {
+        let Some(mut material) = materials.get_mut(&material_handle.0) else {
+            continue;
+        };
+
+        material.base_color = player_class_color(profile.class);
+
+        info!(
+            "CLIENT: updated player visual: \
+             username='{}', class={}",
+            profile.username,
+            profile.class.label(),
+        );
     }
 }

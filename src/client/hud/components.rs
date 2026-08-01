@@ -35,3 +35,6 @@ pub(super) struct TargetHealthBarFill;
 
 #[derive(Component)]
 pub(super) struct TargetHealthText;
+
+#[derive(Component)]
+pub(super) struct PlayerNameText;

@@ -7,12 +7,15 @@ use bevy::{
     },
     prelude::*,
     text::{EditableText, TextCursorStyle},
-    ui_widgets:: SelectAllOnFocus,
+    ui_widgets::SelectAllOnFocus,
 };
 
 use lightyear::prelude::{Connected, Disconnected};
 
-use crate::{shared::network::SERVER_PORT, states::GameState};
+use crate::{
+    shared::{PlayerClass, network::SERVER_PORT},
+    states::GameState,
+};
 
 use super::network::start_client;
 
@@ -37,40 +40,6 @@ impl Plugin for ConnectScreenPlugin {
                     .run_if(in_state(GameState::ConnectScreen)),
             )
             .add_systems(OnExit(GameState::ConnectScreen), despawn_connect_screen);
-    }
-}
-
-// ---------------------------------------------------------
-// Player profile
-// ---------------------------------------------------------
-
-/// Class selected by the player before connecting.
-///
-/// This will later be sent to the authoritative server.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum PlayerClass {
-    Tank,
-    Healer,
-
-    #[default]
-    Dps,
-}
-
-impl PlayerClass {
-    fn label(self) -> &'static str {
-        match self {
-            Self::Tank => "Tank",
-            Self::Healer => "Healer",
-            Self::Dps => "DPS",
-        }
-    }
-
-    fn icon(self) -> &'static str {
-        match self {
-            Self::Tank => "T",
-            Self::Healer => "+",
-            Self::Dps => "D",
-        }
     }
 }
 

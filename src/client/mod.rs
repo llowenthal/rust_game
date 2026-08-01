@@ -19,7 +19,7 @@ use network::{
     add_interpolated_player_visual, interpolate_player_transforms, log_any_remote_entity,
     log_client_connection, log_client_disconnection, log_controlled_player,
     log_interpolated_player_spawn, log_replicated_player_spawn, prepare_controlled_player_input,
-    update_interpolation_targets,
+    send_player_profile_on_connect, update_interpolation_targets, update_player_profile_visuals,
 };
 
 use targeting::select_target_on_click;
@@ -38,6 +38,8 @@ impl Plugin for ClientPlugin {
         app.add_systems(
             Update,
             (
+                send_player_profile_on_connect,
+                update_player_profile_visuals,
                 log_client_connection,
                 log_client_disconnection,
                 log_any_remote_entity,

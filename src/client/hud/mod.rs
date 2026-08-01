@@ -11,7 +11,7 @@ use action_bar::spawn_action_bar;
 
 use components::GameplayHud;
 
-use player_frame::{spawn_player_frame, target_self_from_health_frame, update_player_health};
+use player_frame::{spawn_player_frame, target_self_from_health_frame, update_player_frame};
 
 use target_frame::{spawn_target_frame, update_target_frame};
 
@@ -23,7 +23,7 @@ impl Plugin for HudPlugin {
             .add_systems(
                 Update,
                 (
-                    update_player_health,
+                    update_player_frame,
                     update_target_frame,
                     target_self_from_health_frame,
                 )
