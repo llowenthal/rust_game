@@ -4,5 +4,10 @@ use bevy::prelude::*;
 pub enum GameState {
     #[default]
     Loading,
+
+    /// Shows the server-address input and Connect button.
+    ConnectScreen,
+
+    /// Active gameplay after the client connects successfully.
     Playing,
 }

@@ -27,8 +27,8 @@ pub fn run() {
         // Keep normal client-side Avian support for world
         // loading and any remaining local physics features.
         //
-        // Player movement itself remains authoritative
-        // on the dedicated server.
+        // Player movement remains authoritative on the
+        // dedicated server.
         .add_plugins(PhysicsPlugins::default())
         .init_state::<GameState>()
         .add_plugins((
@@ -39,15 +39,15 @@ pub fn run() {
             GamePlugins,
             ClientPlugin,
         ))
-        // Request Playing during Startup. Bevy applies the
-        // transition after Startup completes, so networking
-        // begins after startup systems have run.
+        // Startup now opens the server connection screen.
+        // The client will enter Playing only after a successful
+        // Lightyear connection.
         .add_systems(Startup, finish_loading)
         .run();
 }
 
 fn finish_loading(mut next_state: ResMut<NextState<GameState>>) {
-    info!("Startup complete; entering GameState::Playing");
+    info!("Startup complete; entering GameState::ConnectScreen");
 
-    next_state.set(GameState::Playing);
+    next_state.set(GameState::ConnectScreen);
 }

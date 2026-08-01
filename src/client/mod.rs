@@ -1,6 +1,7 @@
 use lightyear::prelude::client::input::InputSystems;
 
 mod camera;
+mod connect_screen;
 mod hud;
 mod input;
 mod network;
@@ -9,13 +10,15 @@ use bevy::prelude::*;
 
 use crate::{shared::ProtocolPlugin, states::GameState};
 
+use connect_screen::ConnectScreenPlugin;
+
 use input::{PendingPlayerInput, buffer_player_input, collect_player_input, log_player_input};
 
 use network::{
     add_interpolated_player_visual, interpolate_player_transforms, log_any_remote_entity,
     log_client_connection, log_client_disconnection, log_controlled_player,
     log_interpolated_player_spawn, log_replicated_player_spawn, prepare_controlled_player_input,
-    start_client, update_interpolation_targets,
+    update_interpolation_targets,
 };
 
 pub use camera::CameraPlugin;
@@ -27,7 +30,7 @@ impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PendingPlayerInput>();
 
-        app.add_plugins((ProtocolPlugin, CameraPlugin, HudPlugin));
+        app.add_plugins((ProtocolPlugin, ConnectScreenPlugin, CameraPlugin, HudPlugin));
 
         app.add_systems(
             Update,
@@ -37,35 +40,33 @@ impl Plugin for ClientPlugin {
                 log_any_remote_entity,
                 log_replicated_player_spawn,
                 log_controlled_player,
-                // Read keyboard and camera-look state.
-                collect_player_input,
-                // Add InputMarker and LocalPlayer to this
-                // client's controlled interpolated player.
+                // Read keyboard and camera-look state only during gameplay.
+                collect_player_input.run_if(in_state(GameState::Playing)),
+                // Add InputMarker and LocalPlayer to the player
+                // controlled by this client.
                 prepare_controlled_player_input,
-                // Convert newly received authoritative transforms
-                // into interpolation targets.
+                // Convert new authoritative transforms into
+                // interpolation targets.
                 update_interpolation_targets,
-                log_player_input.after(collect_player_input),
+                log_player_input
+                    .after(collect_player_input)
+                    .run_if(in_state(GameState::Playing)),
             ),
         );
 
-        // Apply the final smoothed visual transform after the
-        // normal Update/PostUpdate work has completed.
+        // Apply the final smoothed visual transforms after the
+        // normal Update and PostUpdate work has completed.
         app.add_systems(Last, interpolate_player_transforms);
 
-        // Add logging and visuals whenever Lightyear creates an
-        // interpolated player entity.
         app.add_observer(log_interpolated_player_spawn);
         app.add_observer(add_interpolated_player_visual);
 
-        // Start networking after the loading state finishes.
-        app.add_systems(OnEnter(GameState::Playing), start_client);
-
-        // Write collected input into Lightyear's native input
-        // pipeline for transmission to the authoritative server.
+        // Input is sent only while actively playing.
         app.add_systems(
             FixedPreUpdate,
-            buffer_player_input.in_set(InputSystems::WriteClientInputs),
+            buffer_player_input
+                .in_set(InputSystems::WriteClientInputs)
+                .run_if(in_state(GameState::Playing)),
         );
     }
 }

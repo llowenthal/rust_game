@@ -59,3 +59,11 @@ Once that works, everything else becomes incremental.
 10. Test two simultaneous clients. [DONE]
 11. Render remote players. [DONE]
 12. Add interpolation. [DONE]
+
+How to run it:
+Terminal 1:
+cargo build --bin server
+Terminal 2:
+CLIENT_ID=1 cargo run --bin my_game
+Terminal 3:
+CLIENT_ID=2 cargo run --bin my_game
