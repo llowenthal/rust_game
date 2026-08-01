@@ -13,7 +13,7 @@ use crate::{
     client::camera::LocalPlayer,
     shared::{
         NetworkPlayer, NetworkTransform,
-        network::{PRIVATE_KEY, PROTOCOL_ID, server_client_addr, tick_duration},
+        network::{PRIVATE_KEY, PROTOCOL_ID, tick_duration},
         protocol::PlayerInput,
     },
 };
@@ -49,8 +49,11 @@ fn development_client_id() -> u64 {
         .unwrap_or(1)
 }
 
-pub(super) fn start_client(mut commands: Commands) {
-    let server_addr = server_client_addr();
+/// Creates and starts a Lightyear client connection.
+///
+/// The server address comes from the connection screen rather than
+/// being hard-coded in the shared network configuration.
+pub(super) fn start_client(commands: &mut Commands, server_addr: SocketAddr) -> Entity {
     let client_id = development_client_id();
 
     // Port 0 asks the operating system to choose an available local UDP port.
@@ -73,13 +76,16 @@ pub(super) fn start_client(mut commands: Commands) {
             UdpIo::default(),
             LocalAddr(local_addr),
             ReplicationReceiver,
+            Name::new("Network Client"),
         ))
         .id();
 
+    // Start the UDP transport.
     commands.trigger(LinkStart {
         entity: client_entity,
     });
 
+    // Begin the Netcode authentication handshake.
     commands.trigger(Connect {
         entity: client_entity,
     });
@@ -88,6 +94,8 @@ pub(super) fn start_client(mut commands: Commands) {
         "Connecting Lightyear client {} to {}",
         client_id, server_addr,
     );
+
+    client_entity
 }
 
 pub(super) fn log_client_connection(

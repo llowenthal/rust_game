@@ -1,7 +1,17 @@
-use crate::plugins::{Health, Player};
 use bevy::{prelude::*, text::FontSize};
 
+use crate::{
+    plugins::{Health, Player},
+    states::GameState,
+};
+
 pub struct HudPlugin;
+
+/// Marks the root entities belonging to the gameplay HUD.
+///
+/// All HUD roots are despawned when leaving GameState::Playing.
+#[derive(Component)]
+struct GameplayHud;
 
 #[derive(Component)]
 struct HealthBarFill;
@@ -11,13 +21,18 @@ struct HealthText;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
-        app.add_systems(Startup, spawn_hud)
-            .add_systems(Update, (test_health_keys, update_health_hud));
+        app.add_systems(OnEnter(GameState::Playing), spawn_hud)
+            .add_systems(
+                Update,
+                (test_health_keys, update_health_hud).run_if(in_state(GameState::Playing)),
+            )
+            .add_systems(OnExit(GameState::Playing), despawn_hud);
     }
 }
 
 fn spawn_hud(mut commands: Commands) {
     commands.spawn((
+        GameplayHud,
         // Outer player frame.
         Node {
             position_type: PositionType::Absolute,
@@ -54,12 +69,15 @@ fn spawn_hud(mut commands: Commands) {
                 Node {
                     width: percent(100),
                     height: px(26),
+
                     border: UiRect::all(px(2)),
+
                     border_radius: BorderRadius::all(px(3)),
+
                     ..default()
                 },
-                BackgroundColor(Color::srgb(0.08, 0.015, 0.015)),
-                BorderColor::all(Color::srgb(0.20, 0.20, 0.20)),
+                BackgroundColor(Color::srgb(0.08, 0.015, 0.015),),
+                BorderColor::all(Color::srgb(0.20, 0.20, 0.20),),
                 Name::new("Health Bar Background"),
                 children![
                     // Red health fill.
@@ -67,14 +85,18 @@ fn spawn_hud(mut commands: Commands) {
                         HealthBarFill,
                         Node {
                             position_type: PositionType::Absolute,
+
                             left: px(0),
                             top: px(0),
+
                             width: percent(100),
                             height: percent(100),
+
                             border_radius: BorderRadius::all(px(2)),
+
                             ..default()
                         },
-                        BackgroundColor(Color::srgb(0.65, 0.04, 0.04)),
+                        BackgroundColor(Color::srgb(0.65, 0.04, 0.04,),),
                         Name::new("Health Bar Fill"),
                     ),
                     // Health value shown over the fill.
@@ -83,15 +105,20 @@ fn spawn_hud(mut commands: Commands) {
                         Text::new("100 / 100"),
                         TextFont {
                             font_size: FontSize::Px(15.0),
+
                             ..default()
                         },
                         TextColor(Color::WHITE),
                         Node {
                             position_type: PositionType::Absolute,
+
                             width: percent(100),
                             height: percent(100),
+
                             justify_content: JustifyContent::Center,
+
                             align_items: AlignItems::Center,
+
                             ..default()
                         },
                         Name::new("Health Text"),
@@ -100,12 +127,14 @@ fn spawn_hud(mut commands: Commands) {
             ),
         ],
     ));
+
     spawn_action_bar(&mut commands);
 }
 
 fn spawn_action_bar(commands: &mut Commands) {
     commands
         .spawn((
+            GameplayHud,
             Node {
                 position_type: PositionType::Absolute,
 
@@ -122,10 +151,13 @@ fn spawn_action_bar(commands: &mut Commands) {
 
                 display: Display::Flex,
                 flex_direction: FlexDirection::Row,
+
                 justify_content: JustifyContent::Center,
+
                 align_items: AlignItems::Center,
 
                 border: UiRect::all(px(2)),
+
                 border_radius: BorderRadius::all(px(5)),
 
                 ..default()
@@ -156,6 +188,7 @@ fn spawn_action_slot(bar: &mut ChildSpawnerCommands, slot_number: usize) {
             height: px(52),
 
             border: UiRect::all(px(2)),
+
             border_radius: BorderRadius::all(px(3)),
 
             ..default()
@@ -204,7 +237,16 @@ fn spawn_action_slot(bar: &mut ChildSpawnerCommands, slot_number: usize) {
     });
 }
 
-// Test health bar:
+/// Removes every gameplay HUD root.
+///
+/// Despawning recursively also removes all child UI entities.
+fn despawn_hud(mut commands: Commands, hud_roots: Query<Entity, With<GameplayHud>>) {
+    for entity in &hud_roots {
+        commands.entity(entity).despawn();
+    }
+}
+
+// Temporary health-bar testing controls.
 fn test_health_keys(
     keyboard: Res<ButtonInput<KeyCode>>,
     mut player_query: Query<&mut Health, With<Player>>,
