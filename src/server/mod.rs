@@ -1,16 +1,24 @@
 mod app;
+mod combat;
 mod diagnostics;
 mod enemies;
 mod network;
 mod player;
 mod profile;
+pub(crate) mod target_ids;
 mod targeting;
 mod world;
 
 use bevy::prelude::*;
 use lightyear::prelude::ReplicationMetadata;
 
+use combat::{resolve_melee_attacks, tick_melee_cooldowns};
+
 use crate::shared::{ProtocolPlugin, network::tick_duration};
+
+use enemies::ai::update_normal_enemy_ai;
+
+use target_ids::TargetableIdAllocator;
 
 use profile::handle_player_profile_requests;
 
@@ -24,7 +32,7 @@ use targeting::handle_target_requests;
 
 use world::spawn_server_arena;
 
-use enemies::spawn_goblin;
+use enemies::spawn_initial_goblins;
 
 pub use app::run;
 
@@ -34,10 +42,15 @@ impl Plugin for ServerPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(ProtocolPlugin);
 
+        app.init_resource::<TargetableIdAllocator>();
+
         // Tell Lightyear how often to send replication updates.
         app.insert_resource(ReplicationMetadata::new(tick_duration()));
 
-        app.add_systems(Startup, (start_server, spawn_server_arena, spawn_goblin));
+        app.add_systems(
+            Startup,
+            (start_server, spawn_server_arena, spawn_initial_goblins),
+        );
 
         app.add_observer(enable_replication_for_client);
         app.add_observer(spawn_player_for_client);
@@ -52,7 +65,17 @@ impl Plugin for ServerPlugin {
             ),
         );
 
-        app.add_systems(FixedUpdate, apply_player_input);
+        app.add_systems(
+            FixedUpdate,
+            (
+                apply_player_input,
+                update_normal_enemy_ai,
+                tick_melee_cooldowns,
+                resolve_melee_attacks
+                    .after(apply_player_input)
+                    .after(tick_melee_cooldowns),
+            ),
+        );
 
         // Copy Avian's completed authoritative Transform into the
         // serializable NetworkTransform sent to clients.

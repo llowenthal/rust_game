@@ -112,6 +112,13 @@ pub struct PlayerInput {
     pub movement: Vec2,
     pub jump: bool,
 
+    /// Toggles the player's persistent melee auto-attack state.
+    ///
+    /// true for the network tick where the player presses the
+    /// melee hotkey. The authoritative server owns the actual
+    /// armed/unarmed state.
+    pub melee_toggle: bool,
+
     /// Horizontal facing direction in radians.
     pub yaw: f32,
 }

@@ -71,6 +71,15 @@ Once that works, everything else becomes incremental.
 11. Render remote players. [DONE]
 12. Add interpolation. [DONE]
 
+1. Runtime-test current goblin. [DONE]
+2. Add server TargetableId allocator. [DONE]
+3. Spawn multiple goblins safely. [DONE]
+4. Add generic enemy spawn/profile helpers. [DONE]
+5. Add basic goblin AI. [DONE]
+6. Add shared abilities/damage/healing. [DONE]
+7. Add aggro/target selection for enemies. [DONE]
+8. Add additional enemy varieties.
+
 How to run it:
 - Terminal 1:
 `cargo build --bin server`

@@ -10,7 +10,11 @@ mod enemies;
 mod player;
 mod world;
 
-pub use combat::{Combatant, Health};
+pub use combat::{
+    AbilityId, AbilityLoadout, Combatant, Health, MELEE_COOLDOWN_SECONDS, MELEE_DAMAGE,
+    MELEE_RANGE, MeleeState, apply_damage, apply_healing,
+};
+
 pub use enemies::{Enemy, Goblin};
 pub use player::{Player, PlayerOwner};
 

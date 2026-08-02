@@ -41,6 +41,9 @@ pub fn collect_player_input(
 
         jump: keyboard.just_pressed(KeyCode::Space),
 
+        // Toggle persistent melee auto-attack on key 1.
+        melee_toggle: keyboard.just_pressed(KeyCode::Digit1),
+
         // The server uses camera yaw as the player's
         // authoritative facing direction.
         yaw: camera_look.yaw,
@@ -53,10 +56,25 @@ pub fn collect_player_input(
 /// Lightyear buffers and transmits this input to the authoritative
 /// server on the networking tick.
 pub fn buffer_player_input(
-    pending_input: Res<PendingPlayerInput>,
+    mut pending_input: ResMut<PendingPlayerInput>,
+
     mut input_entities: Query<&mut ActionState<PlayerInput>, With<InputMarker<PlayerInput>>>,
 ) {
+    let mut input_was_written = false;
+
     for mut action_state in &mut input_entities {
         action_state.0 = pending_input.0.clone();
+
+        input_was_written = true;
+    }
+
+    // These are one-shot inputs.
+    //
+    // Once they have been written into Lightyear's input buffer,
+    // consume them so another FixedPreUpdate tick cannot resend
+    // the same physical key press.
+    if input_was_written {
+        pending_input.0.jump = false;
+        pending_input.0.melee_toggle = false;
     }
 }

@@ -1,3 +1,5 @@
+pub(crate) mod ai;
+pub(crate) mod common;
 mod goblin;
 
-pub(super) use goblin::spawn_goblin;
+pub(crate) use goblin::spawn_initial_goblins;

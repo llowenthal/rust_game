@@ -10,7 +10,7 @@ use crate::{
         },
     },
     plugins::Health,
-    shared::{ActorProfile, PlayerProfile, TargetRequest, TargetableId, TargetingChannel},
+    shared::{ActorProfile, TargetRequest, TargetableId, TargetingChannel},
 };
 
 pub(super) fn spawn_player_frame(commands: &mut Commands) {
