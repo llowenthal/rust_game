@@ -4,7 +4,7 @@ use lightyear::prelude::{MessageReceiver, RemoteId, server::ClientOf};
 
 use crate::{
     plugins::PlayerOwner,
-    shared::{PlayerProfile, PlayerProfileRequest},
+    shared::{ActorProfile, PlayerProfile, PlayerProfileRequest},
 };
 
 /// Receives profile registration requests from connected clients
@@ -25,15 +25,15 @@ pub(super) fn handle_player_profile_requests(
         With<ClientOf>,
     >,
 
-    mut players: Query<(&PlayerOwner, &mut PlayerProfile)>,
+    mut players: Query<(&PlayerOwner, &mut ActorProfile, &mut PlayerProfile)>,
 ) {
     for (connection_entity, remote_id, mut receiver) in &mut connections {
         for request in receiver.receive() {
             let requesting_peer = remote_id.0;
 
-            let Some((_owner, mut player_profile)) = players
+            let Some((_owner, mut actor_profile, mut player_profile)) = players
                 .iter_mut()
-                .find(|(owner, _)| owner.0 == requesting_peer)
+                .find(|(owner, _, _)| owner.0 == requesting_peer)
             else {
                 warn!("PROFILE: no player found for client {:?}", requesting_peer,);
 
@@ -51,8 +51,7 @@ pub(super) fn handle_player_profile_requests(
                 continue;
             }
 
-            player_profile.username = username.clone();
-
+            actor_profile.display_name = username.clone();
             player_profile.class = request.class;
 
             info!(

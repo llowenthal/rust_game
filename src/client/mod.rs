@@ -2,6 +2,7 @@ use lightyear::prelude::client::input::InputSystems;
 
 mod camera;
 mod connect_screen;
+mod enemies;
 mod hud;
 mod input;
 mod network;
@@ -12,6 +13,8 @@ use bevy::prelude::*;
 use crate::{shared::ProtocolPlugin, states::GameState};
 
 use connect_screen::ConnectScreenPlugin;
+
+use enemies::EnemyClientPlugin;
 
 use input::{PendingPlayerInput, buffer_player_input, collect_player_input};
 
@@ -33,7 +36,13 @@ impl Plugin for ClientPlugin {
     fn build(&self, app: &mut App) {
         app.init_resource::<PendingPlayerInput>();
 
-        app.add_plugins((ProtocolPlugin, ConnectScreenPlugin, CameraPlugin, HudPlugin));
+        app.add_plugins((
+            ProtocolPlugin,
+            ConnectScreenPlugin,
+            CameraPlugin,
+            HudPlugin,
+            EnemyClientPlugin,
+        ));
 
         app.add_systems(
             Update,

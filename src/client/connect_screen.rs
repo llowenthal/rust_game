@@ -409,16 +409,6 @@ fn spawn_connect_screen(
                         },
                         Name::new("Connection Status",),
                     ),
-                    (
-                        Text::new("Tab switches fields. Ctrl+A selects all. Ctrl+V pastes.",),
-                        TextFont {
-                            font_size: FontSize::Px(13.0,),
-
-                            ..default()
-                        },
-                        TextColor(Color::srgb(0.48, 0.52, 0.60,),),
-                        Name::new("Connection Help",),
-                    ),
                 ],
             ),
         ],

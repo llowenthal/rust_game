@@ -10,6 +10,34 @@ use serde::{Deserialize, Serialize};
 use crate::plugins::Health;
 
 // ---------------------------------------------------------
+// Actor profile
+// ---------------------------------------------------------
+
+/// Generic replicated identity for any visible combat actor.
+///
+/// Players, enemies, NPCs, and bosses can all use this component.
+/// HUD systems should use this for display names rather than
+/// depending on player-specific profile data.
+#[derive(Component, Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Reflect)]
+pub struct ActorProfile {
+    pub display_name: String,
+}
+
+// ---------------------------------------------------------
+// Enemy profile
+// ---------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Hash, Reflect)]
+pub enum EnemyKind {
+    Goblin,
+}
+
+#[derive(Component, Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq, Reflect)]
+pub struct EnemyProfile {
+    pub kind: EnemyKind,
+}
+
+// ---------------------------------------------------------
 // Player profile
 // ---------------------------------------------------------
 
@@ -54,7 +82,6 @@ impl PlayerClass {
 /// trusting their own local connection-screen values.
 #[derive(Component, Serialize, Deserialize, Debug, Clone, PartialEq, Eq, Reflect)]
 pub struct PlayerProfile {
-    pub username: String,
     pub class: PlayerClass,
 }
 
@@ -186,6 +213,10 @@ impl Plugin for ProtocolPlugin {
         // -----------------------------------------------------
 
         app.component::<NetworkPlayer>().replicate();
+
+        app.component::<EnemyProfile>().replicate();
+
+        app.component::<ActorProfile>().replicate();
 
         app.component::<PlayerProfile>().replicate();
 

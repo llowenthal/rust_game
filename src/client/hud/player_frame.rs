@@ -10,7 +10,7 @@ use crate::{
         },
     },
     plugins::Health,
-    shared::{PlayerProfile, TargetRequest, TargetableId, TargetingChannel},
+    shared::{ActorProfile, PlayerProfile, TargetRequest, TargetableId, TargetingChannel},
 };
 
 pub(super) fn spawn_player_frame(commands: &mut Commands) {
@@ -122,7 +122,7 @@ pub(super) fn spawn_player_frame(commands: &mut Commands) {
 /// Keeps the local player's HUD frame synchronized with the
 /// server-authoritative replicated profile and health.
 pub(super) fn update_player_frame(
-    player_query: Query<(&PlayerProfile, &Health), With<LocalPlayer>>,
+    player_query: Query<(&ActorProfile, &Health), With<LocalPlayer>>,
 
     mut name_query: Query<&mut Text, (With<PlayerNameText>, Without<PlayerHealthText>)>,
 
@@ -130,12 +130,12 @@ pub(super) fn update_player_frame(
 
     mut health_text_query: Query<&mut Text, (With<PlayerHealthText>, Without<PlayerNameText>)>,
 ) {
-    let Ok((profile, health)) = player_query.single() else {
+    let Ok((actor_profile, health)) = player_query.single() else {
         return;
     };
 
     if let Ok(mut name_text) = name_query.single_mut() {
-        name_text.0 = profile.username.clone();
+        name_text.0 = actor_profile.display_name.clone();
     }
 
     if let Ok(mut fill) = fill_query.single_mut() {

@@ -1,5 +1,6 @@
 mod app;
 mod diagnostics;
+mod enemies;
 mod network;
 mod player;
 mod profile;
@@ -23,6 +24,8 @@ use targeting::handle_target_requests;
 
 use world::spawn_server_arena;
 
+use enemies::spawn_goblin;
+
 pub use app::run;
 
 pub struct ServerPlugin;
@@ -34,7 +37,7 @@ impl Plugin for ServerPlugin {
         // Tell Lightyear how often to send replication updates.
         app.insert_resource(ReplicationMetadata::new(tick_duration()));
 
-        app.add_systems(Startup, (start_server, spawn_server_arena));
+        app.add_systems(Startup, (start_server, spawn_server_arena, spawn_goblin));
 
         app.add_observer(enable_replication_for_client);
         app.add_observer(spawn_player_for_client);

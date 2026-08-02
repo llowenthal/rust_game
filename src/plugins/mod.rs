@@ -1,19 +1,23 @@
 use bevy::prelude::*;
 
-use enemy::EnemyPlugin;
+use combat::CombatPlugin;
+use enemies::EnemyPlugin;
 use player::PlayerPlugin;
 use world::WorldPlugin;
 
-mod enemy;
+mod combat;
+mod enemies;
 mod player;
 mod world;
 
-pub use player::{Health, Player, PlayerOwner};
+pub use combat::{Combatant, Health};
+pub use enemies::{Enemy, Goblin};
+pub use player::{Player, PlayerOwner};
 
 pub struct GamePlugins;
 
 impl Plugin for GamePlugins {
     fn build(&self, app: &mut App) {
-        app.add_plugins((WorldPlugin, PlayerPlugin, EnemyPlugin));
+        app.add_plugins((CombatPlugin, WorldPlugin, PlayerPlugin, EnemyPlugin));
     }
 }

@@ -7,10 +7,10 @@ use lightyear::prelude::{
 };
 
 use crate::{
-    plugins::{Health, Player, PlayerOwner},
+    plugins::{Combatant, Health, Player, PlayerOwner},
     shared::{
-        CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput, PlayerProfile,
-        TargetableId, apply_player_movement,
+        ActorProfile, CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput,
+        PlayerProfile, TargetableId, apply_player_movement,
     },
 };
 
@@ -46,27 +46,23 @@ pub(super) fn spawn_player_for_client(
 
     let player_entity = commands
         .spawn((
-            // Gameplay identity.
+            // Shared combat identity.
+            Combatant,
+            // Player-specific identity.
             Player,
             NetworkPlayer(remote_id.0),
             PlayerOwner(remote_id.0),
-            // Temporary authoritative profile.
-            //
-            // This is replaced when the client submits its selected
-            // username and class after connecting.
+            ActorProfile {
+                display_name: format!("Player {}", targetable_id.0,),
+            },
             PlayerProfile {
-                username: format!("Player {}", targetable_id.0,),
                 class: PlayerClass::Dps,
             },
-            // Targeting.
             targetable_id,
             CurrentTarget::default(),
-            // Authoritative health.
             Health::new(100.0),
-            // Transform state.
             initial_transform,
             GlobalTransform::default(),
-            // Serializable movement state sent to clients.
             NetworkTransform::from_transform(&initial_transform),
         ))
         .id();
@@ -139,9 +135,9 @@ pub(super) fn apply_player_input(
 /// This remains separate from apply_player_input because Avian updates
 /// Transform during the physics simulation.
 pub(super) fn sync_network_transforms(
-    mut players: Query<(&Transform, &mut NetworkTransform), With<Player>>,
+    mut combatants: Query<(&Transform, &mut NetworkTransform), With<Combatant>>,
 ) {
-    for (transform, mut network_transform) in &mut players {
+    for (transform, mut network_transform) in &mut combatants {
         network_transform.translation = transform.translation.to_array();
 
         network_transform.rotation = transform.rotation.to_array();

@@ -8,7 +8,7 @@ use crate::{
         },
     },
     plugins::Health,
-    shared::{CurrentTarget, PlayerProfile, TargetableId},
+    shared::{ActorProfile, CurrentTarget, TargetableId},
 };
 
 pub(super) fn spawn_target_frame(commands: &mut Commands) {
@@ -126,7 +126,7 @@ pub(super) fn spawn_target_frame(commands: &mut Commands) {
 pub(super) fn update_target_frame(
     local_player: Query<&CurrentTarget, With<LocalPlayer>>,
 
-    targets: Query<(&TargetableId, &PlayerProfile, &Health)>,
+    targets: Query<(&TargetableId, &ActorProfile, &Health)>,
 
     mut frame_query: Query<&mut Node, (With<TargetFrame>, Without<TargetHealthBarFill>)>,
 
@@ -150,7 +150,8 @@ pub(super) fn update_target_frame(
         return;
     };
 
-    let Some((_, profile, health)) = targets.iter().find(|(id, _, _)| **id == target_id) else {
+    let Some((_, actor_profile, health)) = targets.iter().find(|(id, _, _)| **id == target_id)
+    else {
         frame.display = Display::None;
         return;
     };
@@ -158,7 +159,7 @@ pub(super) fn update_target_frame(
     frame.display = Display::Flex;
 
     if let Ok(mut name) = name_query.single_mut() {
-        name.0 = profile.username.clone();
+        name.0 = actor_profile.display_name.clone();
     }
 
     if let Ok(mut fill) = fill_query.single_mut() {

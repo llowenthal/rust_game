@@ -12,8 +12,8 @@ use lightyear::prelude::{
 use crate::{
     client::{camera::LocalPlayer, connect_screen::ClientProfile},
     shared::{
-        NetworkPlayer, NetworkTransform, PlayerClass, PlayerProfile, PlayerProfileChannel,
-        PlayerProfileRequest,
+        ActorProfile, NetworkPlayer, NetworkTransform, PlayerClass, PlayerProfile,
+        PlayerProfileChannel, PlayerProfileRequest,
         network::{PRIVATE_KEY, PROTOCOL_ID, tick_duration},
         protocol::PlayerInput,
     },
@@ -206,26 +206,33 @@ pub(super) fn add_interpolated_player_visual(
 
     mut commands: Commands,
 
-    players: Query<(&NetworkPlayer, Option<&PlayerProfile>), With<Interpolated>>,
+    players: Query<
+        (
+            &NetworkPlayer,
+            Option<&ActorProfile>,
+            Option<&PlayerProfile>,
+        ),
+        With<Interpolated>,
+    >,
 
     mut meshes: ResMut<Assets<Mesh>>,
     mut materials: ResMut<Assets<StandardMaterial>>,
 ) {
     let entity = trigger.entity;
 
-    let Ok((network_player, profile)) = players.get(entity) else {
+    let Ok((network_player, actor_profile, player_profile)) = players.get(entity) else {
         return;
     };
 
     // A profile should normally already exist because the server
     // spawns players with a temporary profile. Gray is simply a
     // safe fallback while replication catches up.
-    let color = profile
+    let color = player_profile
         .map(|profile| player_class_color(profile.class))
         .unwrap_or(Color::srgb(0.40, 0.40, 0.40));
 
-    let display_name = profile
-        .map(|profile| profile.username.as_str())
+    let display_name = actor_profile
+        .map(|profile| profile.display_name.as_str())
         .unwrap_or("Unknown");
 
     commands.entity(entity).insert((
@@ -428,9 +435,7 @@ pub(super) fn update_player_profile_visuals(
         material.base_color = player_class_color(profile.class);
 
         info!(
-            "CLIENT: updated player visual: \
-             username='{}', class={}",
-            profile.username,
+            "CLIENT: updated player visual: class={}",
             profile.class.label(),
         );
     }
