@@ -41,7 +41,7 @@ pub(crate) fn spawn_goblin(
     // Goblin-specific identity.
     commands.entity(entity).insert((
         Goblin,
-        AbilityLoadout::new([AbilityId::Melee]),
+        AbilityLoadout::new([AbilityId::Attack]),
         MeleeState::default(),
         NormalEnemyAi::new(
             position, // Patrol up to 3 meters from spawn.

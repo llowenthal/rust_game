@@ -7,7 +7,7 @@ use lightyear::prelude::*;
 
 use serde::{Deserialize, Serialize};
 
-use crate::plugins::Health;
+use crate::plugins::{AbilityLoadout, CombatStats, EquipmentState, Health};
 
 // ---------------------------------------------------------
 // Actor profile
@@ -221,17 +221,23 @@ impl Plugin for ProtocolPlugin {
 
         app.component::<NetworkPlayer>().replicate();
 
-        app.component::<EnemyProfile>().replicate();
-
         app.component::<ActorProfile>().replicate();
 
         app.component::<PlayerProfile>().replicate();
+
+        app.component::<EnemyProfile>().replicate();
 
         app.component::<TargetableId>().replicate();
 
         app.component::<CurrentTarget>().replicate();
 
         app.component::<Health>().replicate();
+
+        app.component::<CombatStats>().replicate();
+
+        app.component::<AbilityLoadout>().replicate();
+
+        app.component::<EquipmentState>().replicate();
 
         app.component::<NetworkTransform>().replicate();
 

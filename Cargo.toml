@@ -27,3 +27,4 @@ arboard = {
     default-features = false,
     features = ["wayland-data-control"],
 }
+rand = "0.9"

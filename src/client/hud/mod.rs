@@ -1,11 +1,14 @@
 mod action_bar;
 mod components;
 mod player_frame;
+mod spellbook;
 mod target_frame;
 
 use bevy::prelude::*;
 
 use crate::states::GameState;
+
+use spellbook::SpellbookPlugin;
 
 use action_bar::spawn_action_bar;
 
@@ -19,6 +22,8 @@ pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
+        app.add_plugins(SpellbookPlugin);
+
         app.add_systems(OnEnter(GameState::Playing), spawn_hud)
             .add_systems(
                 Update,

@@ -2,8 +2,8 @@ use bevy::prelude::*;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, Combatant, Health, MELEE_DAMAGE, MELEE_RANGE, MeleeState,
-        apply_damage,
+        AbilityId, AbilityLoadout, CombatStats, Combatant, EquipmentState, Health, MELEE_DAMAGE,
+        MELEE_RANGE, MeleeState, is_in_front_combat_arc,
     },
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
@@ -19,6 +19,8 @@ pub(crate) fn tick_melee_cooldowns(time: Res<Time>, mut combatants: Query<&mut M
         melee.tick_cooldown(delta);
     }
 }
+
+use super::{AttackOutcome, IncomingAttackKind, resolve_incoming_attack};
 
 /// Resolves persistent melee auto-attacks.
 ///
@@ -40,6 +42,7 @@ pub(crate) fn resolve_melee_attacks(
             &Transform,
             &CurrentTarget,
             &AbilityLoadout,
+            Option<&CombatStats>,
             &mut MeleeState,
         ),
         With<Combatant>,
@@ -52,6 +55,9 @@ pub(crate) fn resolve_melee_attacks(
             &ActorProfile,
             &Transform,
             &mut Health,
+            Option<&AbilityLoadout>,
+            Option<&CombatStats>,
+            Option<&EquipmentState>,
         ),
         With<Combatant>,
     >,
@@ -62,6 +68,7 @@ pub(crate) fn resolve_melee_attacks(
         attacker_transform,
         current_target,
         loadout,
+        attacker_stats,
         mut melee,
     ) in &mut attackers
     {
@@ -73,7 +80,7 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         }
 
-        if !loadout.has(AbilityId::Melee) {
+        if !loadout.has(AbilityId::Attack) {
             continue;
         }
 
@@ -83,12 +90,19 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         };
 
-        let Some((target_entity, _, target_profile, target_transform, mut target_health)) = targets
+        let Some((
+            target_entity,
+            _,
+            target_profile,
+            target_transform,
+            mut target_health,
+            target_loadout,
+            target_stats,
+            target_equipment,
+        )) = targets
             .iter_mut()
-            .find(|(_, id, _, _, _)| **id == target_id)
+            .find(|(_, id, _, _, _, _, _, _)| **id == target_id)
         else {
-            // Target disappeared or is otherwise invalid.
-            // Stay armed.
             continue;
         };
 
@@ -110,23 +124,74 @@ pub(crate) fn resolve_melee_attacks(
             // remain armed and do NOT start cooldown.
             continue;
         }
+        // The rear 90-degree arc is unavailable for offensive actions.
+        //
+        // If the target is behind the attacker, melee remains armed,
+        // but no damage occurs and no cooldown starts. If either actor
+        // moves or turns so the target enters the usable 240-degree
+        // combat arc, the attack can then fire immediately.
+        if !is_in_front_combat_arc(attacker_transform, target_transform.translation) {
+            continue;
+        }
 
         // -------------------------------
         // Successful melee hit
         // -------------------------------
 
-        apply_damage(&mut target_health, MELEE_DAMAGE);
+        let outcome = resolve_incoming_attack(
+            IncomingAttackKind::Melee,
+            MELEE_DAMAGE,
+            attacker_transform.translation,
+            attacker_stats,
+            target_transform,
+            target_loadout,
+            target_stats,
+            target_equipment,
+            &mut target_health,
+        );
 
         melee.start_cooldown();
 
-        info!(
-            "MELEE: '{}' hit '{}' for {:.0} damage \
+        match outcome {
+            AttackOutcome::Hit => {
+                info!(
+                    "MELEE: '{}' hit '{}' for {:.0} damage \
              (health {:.0}/{:.0})",
-            attacker_profile.display_name,
-            target_profile.display_name,
-            MELEE_DAMAGE,
-            target_health.current,
-            target_health.maximum,
-        );
+                    attacker_profile.display_name,
+                    target_profile.display_name,
+                    MELEE_DAMAGE,
+                    target_health.current,
+                    target_health.maximum,
+                );
+            }
+
+            AttackOutcome::Dodged => {
+                info!(
+                    "MELEE: '{}' dodged '{}'",
+                    target_profile.display_name, attacker_profile.display_name,
+                );
+            }
+
+            AttackOutcome::Parried => {
+                info!(
+                    "MELEE: '{}' parried '{}'",
+                    target_profile.display_name, attacker_profile.display_name,
+                );
+            }
+
+            AttackOutcome::Blocked => {
+                info!(
+                    "MELEE: '{}' blocked '{}'",
+                    target_profile.display_name, attacker_profile.display_name,
+                );
+            }
+
+            AttackOutcome::Missed => {
+                info!(
+                    "MELEE: '{}' missed '{}'",
+                    attacker_profile.display_name, target_profile.display_name,
+                );
+            }
+        }
     }
 }

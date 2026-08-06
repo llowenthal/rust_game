@@ -7,7 +7,10 @@ use lightyear::prelude::{
 };
 
 use crate::{
-    plugins::{AbilityId, AbilityLoadout, Combatant, Health, MeleeState, Player, PlayerOwner},
+    plugins::{
+        AbilityId, AbilityLoadout, CombatStats, Combatant, EquipmentItemKind, EquipmentSlot,
+        EquipmentState, EquippedItem, Health, ItemId, MeleeState, Player, PlayerOwner, WeaponKind,
+    },
     shared::{
         ActorProfile, CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput,
         PlayerProfile, TargetableId, apply_player_movement,
@@ -46,9 +49,7 @@ pub(super) fn spawn_player_for_client(
 
     let player_entity = commands
         .spawn((
-            // Shared combat identity.
             Combatant,
-            // Player-specific identity.
             Player,
             NetworkPlayer(remote_id.0),
             PlayerOwner(remote_id.0),
@@ -61,13 +62,46 @@ pub(super) fn spawn_player_for_client(
             targetable_id,
             CurrentTarget::default(),
             Health::new(100.0),
-            AbilityLoadout::new([AbilityId::Melee]),
-            MeleeState::default(),
             initial_transform,
             GlobalTransform::default(),
             NetworkTransform::from_transform(&initial_transform),
         ))
         .id();
+
+    let mut equipment = EquipmentState::default();
+
+    equipment.equip(
+        EquipmentSlot::MainHand,
+        EquippedItem::new(
+            ItemId(1),
+            "Training Sword",
+            EquipmentItemKind::Weapon(WeaponKind::Sword),
+        ),
+    );
+
+    equipment.equip(
+        EquipmentSlot::OffHand,
+        EquippedItem::new(ItemId(2), "Training Shield", EquipmentItemKind::Shield),
+    );
+
+    commands.entity(player_entity).insert((
+        AbilityLoadout::new([
+            AbilityId::Attack,
+            AbilityId::Block,
+            AbilityId::Dodge,
+            AbilityId::Parry,
+            AbilityId::Throw,
+        ]),
+        //CombatStats::default(),
+        CombatStats {
+            hit_chance: 0.90,
+            dodge_chance: 0.20,
+            parry_chance: 0.20,
+            block_chance: 0.20,
+        },
+        equipment,
+        MeleeState::default(),
+    ));
 
     // Add authoritative physics separately so the spawn bundle
     // does not exceed Bevy's tuple Bundle limit.
