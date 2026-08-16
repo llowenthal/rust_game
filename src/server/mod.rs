@@ -12,7 +12,7 @@ mod world;
 use bevy::prelude::*;
 use lightyear::prelude::ReplicationMetadata;
 
-use combat::{resolve_melee_attacks, tick_melee_cooldowns};
+use combat::{handle_player_ability_input, resolve_melee_attacks, tick_melee_cooldowns};
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
 
@@ -69,10 +69,11 @@ impl Plugin for ServerPlugin {
             FixedUpdate,
             (
                 apply_player_input,
+                handle_player_ability_input,
                 update_normal_enemy_ai,
                 tick_melee_cooldowns,
                 resolve_melee_attacks
-                    .after(apply_player_input)
+                    .after(handle_player_ability_input)
                     .after(tick_melee_cooldowns),
             ),
         );

@@ -3,16 +3,16 @@ use bevy::{prelude::*, text::FontSize};
 
 use crate::{
     client::camera::LocalPlayer,
-    plugins::{AbilityId, AbilityKind, AbilityLoadout, AbilityTab, CombatStats},
+    plugins::{AbilityId, AbilityKind, AbilityLoadout, AbilityTab, CombatStats, EquipmentState},
 };
+
+use crate::client::hud::ability_drag::DraggableAbility;
 
 use crate::client::hud::components::GameplayHud;
 
+use crate::client::hud::ability_icons::ability_icon_path;
+
 const ABILITY_NAME_COLOR: Color = Color::srgb(0.95, 0.72, 0.15);
-
-const ABILITY_SUBTEXT_COLOR: Color = Color::srgb(0.30, 0.22, 0.12);
-
-const ABILITY_DESCRIPTION_COLOR: Color = Color::srgb(0.22, 0.16, 0.09);
 
 const ACTIVE_ICON_BG: Color = Color::srgb(0.16, 0.12, 0.06);
 
@@ -80,20 +80,34 @@ pub(super) fn spawn_general_page(parent: &mut ChildSpawnerCommands) {
 pub(super) fn update_general_page(
     mut commands: Commands,
 
-    local_player: Query<(&AbilityLoadout, Option<&CombatStats>), With<LocalPlayer>>,
-
+    local_player: Query<
+        (
+            &AbilityLoadout,
+            Option<&CombatStats>,
+            Option<&EquipmentState>,
+        ),
+        With<LocalPlayer>,
+    >,
+    asset_server: Res<AssetServer>,
     page_query: Query<Entity, With<GeneralSpellbookPage>>,
 
-    existing_entries: Query<Entity, With<SpellbookAbilityEntry>>,
+    existing_entries: Query<Entity, With<GeneralAbilityEntry>>,
 
     // Cache what we last rendered.
     //
     // Including the page Entity means reconnecting / recreating
     // the HUD will correctly rebuild the spellbook even if the
     // player's loadout happens to be identical.
-    mut last_rendered: Local<Option<(Entity, Vec<AbilityId>, Option<CombatStats>)>>,
+    mut last_rendered: Local<
+        Option<(
+            Entity,
+            Vec<AbilityId>,
+            Option<CombatStats>,
+            Option<EquipmentState>,
+        )>,
+    >,
 ) {
-    let Ok((loadout, combat_stats)) = local_player.single() else {
+    let Ok((loadout, combat_stats, equipment)) = local_player.single() else {
         return;
     };
 
@@ -105,12 +119,17 @@ pub(super) fn update_general_page(
 
     let current_stats = combat_stats.copied();
 
+    let current_equipment = equipment.cloned();
+
     // Do nothing if the authoritative data and page are
     // identical to what is already displayed.
-    if let Some((previous_page, previous_abilities, previous_stats)) = last_rendered.as_ref() {
+    if let Some((previous_page, previous_abilities, previous_stats, previous_equipment)) =
+        last_rendered.as_ref()
+    {
         if *previous_page == page_entity
             && *previous_abilities == current_abilities
             && *previous_stats == current_stats
+            && *previous_equipment == current_equipment
         {
             return;
         }
@@ -123,17 +142,24 @@ pub(super) fn update_general_page(
 
     commands.entity(page_entity).with_children(|page| {
         for ability in loadout.abilities_in_tab(AbilityTab::General) {
-            spawn_ability_entry(page, ability, combat_stats);
+            spawn_ability_entry(page, ability, combat_stats, equipment, &asset_server);
         }
     });
 
-    *last_rendered = Some((page_entity, current_abilities, current_stats));
+    *last_rendered = Some((
+        page_entity,
+        current_abilities,
+        current_stats,
+        current_equipment,
+    ));
 }
 
 fn spawn_ability_entry(
     parent: &mut ChildSpawnerCommands,
     ability: AbilityId,
-    combat_stats: Option<&CombatStats>,
+    _combat_stats: Option<&CombatStats>,
+    equipment: Option<&EquipmentState>,
+    asset_server: &AssetServer,
 ) {
     let definition = ability.definition();
 
@@ -143,26 +169,19 @@ fn spawn_ability_entry(
         AbilityKind::Passive => (PASSIVE_ICON_BG, PASSIVE_ICON_BORDER),
     };
 
-    let stat_text =
-        match ability {
-            AbilityId::Block => combat_stats
-                .map(|stats| format!("{:.2}% chance to block", stats.block_percentage(),)),
-
-            AbilityId::Dodge => combat_stats
-                .map(|stats| format!("{:.2}% chance to dodge", stats.dodge_percentage(),)),
-
-            AbilityId::Parry => combat_stats
-                .map(|stats| format!("{:.2}% chance to parry", stats.parry_percentage(),)),
-
-            _ => None,
-        };
-
+    // -----------------------------------------------------
+    // Ability row
+    // -----------------------------------------------------
+    //
+    // The row itself is NOT interactive.
+    //
+    // Only the icon receives Button / SpellbookAbilityEntry,
+    // so hovering or dragging the text does nothing.
     parent
         .spawn((
-            Button,
-            SpellbookAbilityEntry { ability },
+            GeneralAbilityEntry,
             Node {
-                min_height: px(82),
+                min_height: px(64),
 
                 flex_direction: FlexDirection::Row,
                 align_items: AlignItems::Center,
@@ -172,108 +191,83 @@ fn spawn_ability_entry(
             },
         ))
         .with_children(|entry| {
-            // Temporary ability icon.
-            //
-            // Real artwork can replace this later.
-            entry
-                .spawn((
-                    Node {
-                        width: px(48),
-                        height: px(48),
+            // -------------------------------------------------
+            // Interactive ability icon
+            // -------------------------------------------------
 
-                        border: UiRect::all(px(2)),
-                        flex_shrink: 0.0,
+            let mut icon = entry.spawn((
+                Button,
+                SpellbookAbilityEntry { ability },
+                Node {
+                    width: px(48),
+                    height: px(48),
 
-                        align_items: AlignItems::Center,
-                        justify_content: JustifyContent::Center,
+                    border: UiRect::all(px(2)),
+                    flex_shrink: 0.0,
 
+                    align_items: AlignItems::Center,
+                    justify_content: JustifyContent::Center,
+
+                    ..default()
+                },
+                BackgroundColor(icon_background),
+                BorderColor::all(icon_border),
+            ));
+
+            // Only active abilities may be dragged.
+            if definition.kind == AbilityKind::Active {
+                icon.insert(DraggableAbility { ability });
+            }
+
+            icon.with_children(|icon| {
+                if let Some(icon_path) = ability_icon_path(ability, equipment) {
+                    icon.spawn((
+                        ImageNode::new(asset_server.load(icon_path)),
+                        Node {
+                            width: px(42),
+                            height: px(42),
+
+                            ..default()
+                        },
+                    ));
+
+                    return;
+                }
+
+                // Fallback when no specific icon exists.
+                let marker = match definition.kind {
+                    AbilityKind::Active => "A",
+                    AbilityKind::Passive => "P",
+                };
+
+                icon.spawn((
+                    Text::new(marker),
+                    TextFont {
+                        font_size: FontSize::Px(16.0),
                         ..default()
                     },
-                    BackgroundColor(icon_background),
-                    BorderColor::all(icon_border),
-                ))
-                .with_children(|icon| {
-                    let marker = match definition.kind {
-                        AbilityKind::Active => "A",
-                        AbilityKind::Passive => "P",
-                    };
+                    TextColor(match definition.kind {
+                        AbilityKind::Active => ACTIVE_ICON_BORDER,
 
-                    icon.spawn((
-                        Text::new(marker),
-                        TextFont {
-                            font_size: FontSize::Px(16.0),
-                            ..default()
-                        },
-                        TextColor(match definition.kind {
-                            AbilityKind::Active => ACTIVE_ICON_BORDER,
+                        AbilityKind::Passive => PASSIVE_ICON_BORDER,
+                    }),
+                ));
+            });
 
-                            AbilityKind::Passive => PASSIVE_ICON_BORDER,
-                        }),
-                    ));
-                });
-
-            entry
-                .spawn(Node {
-                    flex_direction: FlexDirection::Column,
-                    row_gap: px(2),
-                    flex_grow: 1.0,
+            // -------------------------------------------------
+            // Ability name
+            // -------------------------------------------------
+            //
+            // This is display-only. It does not respond to
+            // hover, click, or drag.
+            entry.spawn((
+                Text::new(definition.name),
+                TextFont {
+                    font_size: FontSize::Px(19.0),
                     ..default()
-                })
-                .with_children(|text| {
-                    // Ability name.
-                    text.spawn((
-                        Text::new(definition.name),
-                        TextFont {
-                            font_size: FontSize::Px(19.0),
-                            ..default()
-                        },
-                        TextColor(ABILITY_NAME_COLOR),
-                    ));
-
-                    // Static metadata such as:
-                    //
-                    // Requires shield
-                    // Requires Melee Weapon
-                    // Attack every 2.4 seconds
-                    // 8-30 yd range...
-                    if !definition.subtext.is_empty() {
-                        text.spawn((
-                            Text::new(definition.subtext),
-                            TextFont {
-                                font_size: FontSize::Px(13.0),
-                                ..default()
-                            },
-                            TextColor(ABILITY_SUBTEXT_COLOR),
-                        ));
-                    }
-
-                    // Server-authoritative calculated value.
-                    //
-                    // Block / Dodge / Parry percentages come from the
-                    // replicated CombatStats component.
-                    if let Some(stat_text) = stat_text {
-                        text.spawn((
-                            Text::new(stat_text),
-                            TextFont {
-                                font_size: FontSize::Px(13.0),
-                                ..default()
-                            },
-                            TextColor(ABILITY_SUBTEXT_COLOR),
-                        ));
-                    }
-
-                    // Longer ability description.
-                    if !definition.description.is_empty() {
-                        text.spawn((
-                            Text::new(definition.description),
-                            TextFont {
-                                font_size: FontSize::Px(11.0),
-                                ..default()
-                            },
-                            TextColor(ABILITY_DESCRIPTION_COLOR),
-                        ));
-                    }
-                });
+                },
+                TextColor(ABILITY_NAME_COLOR),
+            ));
         });
 }
 

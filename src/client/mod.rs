@@ -1,5 +1,6 @@
 use lightyear::prelude::client::input::InputSystems;
 
+mod ability_input;
 mod camera;
 mod connect_screen;
 mod enemies;

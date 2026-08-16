@@ -148,24 +148,12 @@ pub(super) fn apply_player_input(
             &mut LinearVelocity,
             &ShapeHits,
             &PlayerOwner,
-            &mut MeleeState,
         ),
         With<Player>,
     >,
 ) {
-    for (action_state, mut rotation, mut velocity, ground_hits, owner, mut melee_state) in
-        &mut players
-    {
+    for (action_state, mut rotation, mut velocity, ground_hits, owner) in &mut players {
         let input = &action_state.0;
-
-        if input.melee_toggle {
-            melee_state.toggle();
-
-            info!(
-                "SERVER MELEE: owner={:?}, armed={}",
-                owner.0, melee_state.armed,
-            );
-        }
 
         let is_grounded = apply_player_movement(input, &mut rotation, &mut velocity, ground_hits);
 
