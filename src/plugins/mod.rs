@@ -11,10 +11,13 @@ mod player;
 mod world;
 
 pub use combat::{
-    AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityTab, CombatStats, Combatant,
-    EquipmentItemKind, EquipmentSlot, EquipmentState, EquippedItem, Health, ItemId,
-    MELEE_COOLDOWN_SECONDS, MELEE_DAMAGE, MELEE_RANGE, MeleeState, WeaponKind, apply_damage,
-    apply_healing, is_in_back_arc, is_in_front_combat_arc,
+    AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityTab, AttackBonuses,
+    BuffBonuses, CharacterStats, CombatStats, Combatant, DefenseBonuses, EquipmentItemKind,
+    EquipmentSlot, EquipmentState, EquippedItem, Health, ItemEffect, ItemEffectId,
+    ItemEffectStacking, ItemId, MELEE_COOLDOWN_SECONDS, MELEE_DAMAGE, MELEE_RANGE, MeleeState,
+    PhysicalDamageType, PrimaryStats, SecondaryStats, StatBonuses, TalentBonuses, TemporaryBonuses,
+    WeaponHandedness, WeaponKind, WeaponStats, apply_damage, apply_healing, is_in_back_arc,
+    is_in_front_combat_arc,
 };
 
 pub use enemies::{Enemy, Goblin};

@@ -332,31 +332,28 @@ pub(super) fn finish_ability_drag(
     });
 
     let Some(target_index) = target_index else {
-    // Dragging from the spellbook to empty space just cancels.
-    //
-    // Dragging from the action bar to empty space removes the
-    // ability from its original slot.
-    if let DragSource::ActionBar(source_index) = source {
-        for (_, slot, mut slot_ability) in &mut slots {
-            if slot.index != source_index {
-                continue;
+        // Dragging from the spellbook to empty space just cancels.
+        //
+        // Dragging from the action bar to empty space removes the
+        // ability from its original slot.
+        if let DragSource::ActionBar(source_index) = source {
+            for (_, slot, mut slot_ability) in &mut slots {
+                if slot.index != source_index {
+                    continue;
+                }
+
+                slot_ability.ability = None;
+
+                info!("ACTION BAR: cleared slot {}", source_index,);
+
+                break;
             }
-
-            slot_ability.ability = None;
-
-            info!(
-                "ACTION BAR: cleared slot {}",
-                source_index,
-            );
-
-            break;
         }
-    }
 
-    *drag_state = AbilityDragState::Idle;
+        *drag_state = AbilityDragState::Idle;
 
-    return;
-};
+        return;
+    };
 
     match source {
         // -------------------------------------------------

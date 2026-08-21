@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 
 /// Total angle considered the actor's front-facing combat arc.
 ///
-/// 240 degrees means the remaining 90 degrees directly behind
+/// 240 degrees means the remaining 120 degrees directly behind
 /// the actor are considered its back.
 pub const FRONT_COMBAT_ARC_DEGREES: f32 = 240.0;
 
@@ -181,8 +181,8 @@ impl MeleeState {
         self.cooldown_remaining <= 0.0
     }
 
-    pub fn start_cooldown(&mut self) {
-        self.cooldown_remaining = MELEE_COOLDOWN_SECONDS;
+    pub fn start_cooldown(&mut self, cooldown_seconds: f32) {
+        self.cooldown_remaining = cooldown_seconds.max(0.0);
     }
 
     pub fn tick_cooldown(&mut self, delta_seconds: f32) {

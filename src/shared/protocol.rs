@@ -7,7 +7,9 @@ use lightyear::prelude::*;
 
 use serde::{Deserialize, Serialize};
 
-use crate::plugins::{AbilityId, AbilityLoadout, CombatStats, EquipmentState, Health};
+use crate::plugins::{
+    AbilityId, AbilityLoadout, CharacterStats, CombatStats, EquipmentState, Health,
+};
 
 // ---------------------------------------------------------
 // Actor profile
@@ -230,6 +232,8 @@ impl Plugin for ProtocolPlugin {
         app.component::<Health>().replicate();
 
         app.component::<CombatStats>().replicate();
+
+        app.component::<CharacterStats>().replicate();
 
         app.component::<AbilityLoadout>().replicate();
 

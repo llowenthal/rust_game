@@ -6,10 +6,12 @@ use lightyear::prelude::{
     input::native::ActionState, server::ClientOf,
 };
 
+use crate::server::equipment::EquipResult;
+
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, CombatStats, Combatant, EquipmentItemKind, EquipmentSlot,
-        EquipmentState, EquippedItem, Health, ItemId, MeleeState, Player, PlayerOwner, WeaponKind,
+        AbilityId, AbilityLoadout, BuffBonuses, CharacterStats, CombatStats, Combatant,
+        EquipmentState, Health, MeleeState, Player, PlayerOwner, TalentBonuses, TemporaryBonuses,
     },
     shared::{
         ActorProfile, CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput,
@@ -68,21 +70,7 @@ pub(super) fn spawn_player_for_client(
         ))
         .id();
 
-    let mut equipment = EquipmentState::default();
-
-    equipment.equip(
-        EquipmentSlot::MainHand,
-        EquippedItem::new(
-            ItemId(1),
-            "Training Sword",
-            EquipmentItemKind::Weapon(WeaponKind::Sword),
-        ),
-    );
-
-    equipment.equip(
-        EquipmentSlot::OffHand,
-        EquippedItem::new(ItemId(2), "Training Shield", EquipmentItemKind::Shield),
-    );
+    let equipment = EquipmentState::default();
 
     commands.entity(player_entity).insert((
         AbilityLoadout::new([
@@ -100,7 +88,11 @@ pub(super) fn spawn_player_for_client(
             block_chance: 0.20,
         },
         equipment,
+        CharacterStats::default(),
         MeleeState::default(),
+        TalentBonuses::default(),
+        BuffBonuses::default(),
+        TemporaryBonuses::default(),
     ));
 
     // Add authoritative physics separately so the spawn bundle

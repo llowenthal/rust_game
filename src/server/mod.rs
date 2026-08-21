@@ -2,6 +2,7 @@ mod app;
 mod combat;
 mod diagnostics;
 mod enemies;
+mod equipment;
 mod network;
 mod player;
 mod profile;
@@ -15,6 +16,8 @@ use lightyear::prelude::ReplicationMetadata;
 use combat::{handle_player_ability_input, resolve_melee_attacks, tick_melee_cooldowns};
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
+
+use equipment::recalculate_character_stats;
 
 use enemies::ai::update_normal_enemy_ai;
 
@@ -62,6 +65,7 @@ impl Plugin for ServerPlugin {
                 handle_target_requests,
                 log_server_connections,
                 log_server_disconnections,
+                recalculate_character_stats,
             ),
         );
 

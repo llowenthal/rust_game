@@ -3,9 +3,11 @@ use bevy::prelude::*;
 use lightyear::prelude::{MessageReceiver, RemoteId, server::ClientOf};
 
 use crate::{
-    plugins::PlayerOwner,
+    plugins::{EquipmentState, PlayerOwner},
     shared::{ActorProfile, PlayerProfile, PlayerProfileRequest},
 };
+
+use super::equipment::equip_starter_items;
 
 /// Receives profile registration requests from connected clients
 /// and stores the validated profile on the authoritative server player.
@@ -25,15 +27,20 @@ pub(super) fn handle_player_profile_requests(
         With<ClientOf>,
     >,
 
-    mut players: Query<(&PlayerOwner, &mut ActorProfile, &mut PlayerProfile)>,
+    mut players: Query<(
+        &PlayerOwner,
+        &mut ActorProfile,
+        &mut PlayerProfile,
+        &mut EquipmentState,
+    )>,
 ) {
     for (connection_entity, remote_id, mut receiver) in &mut connections {
         for request in receiver.receive() {
             let requesting_peer = remote_id.0;
 
-            let Some((_owner, mut actor_profile, mut player_profile)) = players
+            let Some((_owner, mut actor_profile, mut player_profile, mut equipment)) = players
                 .iter_mut()
-                .find(|(owner, _, _)| owner.0 == requesting_peer)
+                .find(|(owner, _, _, _)| owner.0 == requesting_peer)
             else {
                 warn!("PROFILE: no player found for client {:?}", requesting_peer,);
 
@@ -53,6 +60,10 @@ pub(super) fn handle_player_profile_requests(
 
             actor_profile.display_name = username.clone();
             player_profile.class = request.class;
+
+            // Temporary starter equipment is applied only after the
+            // authoritative server has accepted the player's real class.
+            equip_starter_items(request.class, &mut equipment);
 
             info!(
                 "PROFILE: registered client {:?} as '{}' ({})",

@@ -2,11 +2,13 @@ use bevy::prelude::*;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, CombatStats, Combatant, EquipmentState, Health, MELEE_DAMAGE,
+        AbilityId, AbilityLoadout, CharacterStats, CombatStats, Combatant, EquipmentState, Health,
         MELEE_RANGE, MeleeState, is_in_front_combat_arc,
     },
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
+
+use rand::Rng;
 
 /// Counts down melee cooldowns.
 ///
@@ -20,7 +22,7 @@ pub(crate) fn tick_melee_cooldowns(time: Res<Time>, mut combatants: Query<&mut M
     }
 }
 
-use super::{AttackOutcome, IncomingAttackKind, resolve_incoming_attack};
+use super::{AttackOutcome, IncomingAttackKind, resolve_physical_attack_outcome};
 
 /// Resolves persistent melee auto-attacks.
 ///
@@ -42,7 +44,8 @@ pub(crate) fn resolve_melee_attacks(
             &Transform,
             &CurrentTarget,
             &AbilityLoadout,
-            Option<&CombatStats>,
+            Option<&CharacterStats>,
+            Option<&EquipmentState>,
             &mut MeleeState,
         ),
         With<Combatant>,
@@ -56,7 +59,7 @@ pub(crate) fn resolve_melee_attacks(
             &Transform,
             &mut Health,
             Option<&AbilityLoadout>,
-            Option<&CombatStats>,
+            Option<&CharacterStats>,
             Option<&EquipmentState>,
         ),
         With<Combatant>,
@@ -68,7 +71,8 @@ pub(crate) fn resolve_melee_attacks(
         attacker_transform,
         current_target,
         loadout,
-        attacker_stats,
+        attacker_character_stats,
+        attacker_equipment,
         mut melee,
     ) in &mut attackers
     {
@@ -97,7 +101,7 @@ pub(crate) fn resolve_melee_attacks(
             target_transform,
             mut target_health,
             target_loadout,
-            target_stats,
+            target_character_stats,
             target_equipment,
         )) = targets
             .iter_mut()
@@ -124,7 +128,7 @@ pub(crate) fn resolve_melee_attacks(
             // remain armed and do NOT start cooldown.
             continue;
         }
-        // The rear 90-degree arc is unavailable for offensive actions.
+        // The rear 120-degree arc is unavailable for offensive actions.
         //
         // If the target is behind the attacker, melee remains armed,
         // but no damage occurs and no cooldown starts. If either actor
@@ -134,32 +138,43 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         }
 
-        // -------------------------------
-        // Successful melee hit
-        // -------------------------------
+        let Some(attack_speed_seconds) = melee_attack_speed(attacker_equipment) else {
+            // No valid main-hand weapon means no melee swing.
+            continue;
+        };
 
-        let outcome = resolve_incoming_attack(
+        let Some(damage_type) = melee_damage_type(attacker_equipment) else {
+            continue;
+        };
+
+        let outcome = resolve_physical_attack_outcome(
             IncomingAttackKind::Melee,
-            MELEE_DAMAGE,
+            damage_type,
             attacker_transform.translation,
-            attacker_stats,
+            attacker_character_stats,
             target_transform,
+            target_character_stats,
             target_loadout,
-            target_stats,
             target_equipment,
-            &mut target_health,
         );
 
-        melee.start_cooldown();
+        melee.start_cooldown(attack_speed_seconds);
 
         match outcome {
             AttackOutcome::Hit => {
+                let Some(damage) = melee_damage(attacker_equipment, attacker_character_stats)
+                else {
+                    continue;
+                };
+
+                target_health.damage(damage);
+
                 info!(
                     "MELEE: '{}' hit '{}' for {:.0} damage \
-             (health {:.0}/{:.0})",
+         (health {:.0}/{:.0})",
                     attacker_profile.display_name,
                     target_profile.display_name,
-                    MELEE_DAMAGE,
+                    damage,
                     target_health.current,
                     target_health.maximum,
                 );
@@ -194,4 +209,47 @@ pub(crate) fn resolve_melee_attacks(
             }
         }
     }
+}
+
+fn melee_attack_speed(equipment: Option<&EquipmentState>) -> Option<f32> {
+    let equipment = equipment?;
+
+    let main_hand = equipment.main_hand.as_ref()?;
+
+    let weapon = main_hand.weapon?;
+
+    Some(weapon.attack_speed_seconds)
+}
+
+fn melee_damage(
+    equipment: Option<&EquipmentState>,
+    character_stats: Option<&CharacterStats>,
+) -> Option<f32> {
+    let equipment = equipment?;
+
+    let main_hand = equipment.main_hand.as_ref()?;
+
+    let weapon = main_hand.weapon?;
+
+    let mut rng = rand::rng();
+
+    let base_damage = rng.random_range(weapon.minimum_damage..=weapon.maximum_damage);
+
+    let damage_bonus = character_stats
+        .map(|stats| stats.melee_damage)
+        .unwrap_or(0.0);
+
+    Some(base_damage + damage_bonus)
+}
+
+fn melee_damage_type(
+    equipment: Option<&EquipmentState>,
+) -> Option<crate::plugins::PhysicalDamageType> {
+    let equipment = equipment?;
+
+    let main_hand = equipment.main_hand.as_ref()?;
+
+    let weapon = main_hand.weapon?;
+
+    Some(weapon.physical_damage_type)
 }

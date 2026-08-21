@@ -1,6 +1,8 @@
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
+use super::{ItemEffect, StatBonuses, WeaponStats};
+
 /// Every equipment slot available to a character.
 #[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum EquipmentSlot {
@@ -21,7 +23,7 @@ pub enum EquipmentSlot {
     Trinket1,
     Trinket2,
 
-    Thrown,
+    RangedWeapon,
     Ammo,
 
     MainHand,
@@ -44,7 +46,7 @@ impl EquipmentSlot {
         EquipmentSlot::Ring2,
         EquipmentSlot::Trinket1,
         EquipmentSlot::Trinket2,
-        EquipmentSlot::Thrown,
+        EquipmentSlot::RangedWeapon,
         EquipmentSlot::Ammo,
         EquipmentSlot::MainHand,
         EquipmentSlot::OffHand,
@@ -74,6 +76,7 @@ pub enum WeaponKind {
     Gun,
     Wand,
 
+    RangedWeapon,
     Thrown,
 }
 
@@ -94,7 +97,7 @@ impl WeaponKind {
     pub fn is_ranged(self) -> bool {
         matches!(
             self,
-            Self::Bow | Self::Crossbow | Self::Gun | Self::Wand | Self::Thrown
+            Self::Bow | Self::Crossbow | Self::Gun | Self::Wand | Self::RangedWeapon | Self::Thrown
         )
     }
 }
@@ -133,6 +136,20 @@ pub struct EquippedItem {
     pub display_name: String,
 
     pub kind: EquipmentItemKind,
+
+    /// Numerical bonuses granted while this item is equipped.
+    pub bonuses: StatBonuses,
+
+    /// Weapon-specific combat properties.
+    ///
+    /// Non-weapons leave this as None.
+    pub weapon: Option<WeaponStats>,
+
+    /// Passive effects granted by the item.
+    ///
+    /// Normal items will usually have none.
+    /// Legendary or special items may have one or more.
+    pub effects: Vec<ItemEffect>,
 }
 
 impl EquippedItem {
@@ -141,7 +158,25 @@ impl EquippedItem {
             id,
             display_name: display_name.into(),
             kind,
+            bonuses: StatBonuses::default(),
+            weapon: None,
+            effects: Vec::new(),
         }
+    }
+
+    pub fn with_bonuses(mut self, bonuses: StatBonuses) -> Self {
+        self.bonuses = bonuses;
+        self
+    }
+
+    pub fn with_weapon_stats(mut self, weapon: WeaponStats) -> Self {
+        self.weapon = Some(weapon);
+        self
+    }
+
+    pub fn with_effect(mut self, effect: ItemEffect) -> Self {
+        self.effects.push(effect);
+        self
     }
 }
 
@@ -168,7 +203,7 @@ pub struct EquipmentState {
     pub trinket1: Option<EquippedItem>,
     pub trinket2: Option<EquippedItem>,
 
-    pub thrown: Option<EquippedItem>,
+    pub ranged_weapon: Option<EquippedItem>,
     pub ammo: Option<EquippedItem>,
 
     pub main_hand: Option<EquippedItem>,
@@ -195,7 +230,7 @@ impl EquipmentState {
             EquipmentSlot::Trinket1 => self.trinket1.as_ref(),
             EquipmentSlot::Trinket2 => self.trinket2.as_ref(),
 
-            EquipmentSlot::Thrown => self.thrown.as_ref(),
+            EquipmentSlot::RangedWeapon => self.ranged_weapon.as_ref(),
             EquipmentSlot::Ammo => self.ammo.as_ref(),
 
             EquipmentSlot::MainHand => self.main_hand.as_ref(),
@@ -222,7 +257,7 @@ impl EquipmentState {
             EquipmentSlot::Trinket1 => &mut self.trinket1,
             EquipmentSlot::Trinket2 => &mut self.trinket2,
 
-            EquipmentSlot::Thrown => &mut self.thrown,
+            EquipmentSlot::RangedWeapon => &mut self.ranged_weapon,
             EquipmentSlot::Ammo => &mut self.ammo,
 
             EquipmentSlot::MainHand => &mut self.main_hand,
@@ -251,7 +286,7 @@ impl EquipmentState {
             EquipmentSlot::Trinket1 => &mut self.trinket1,
             EquipmentSlot::Trinket2 => &mut self.trinket2,
 
-            EquipmentSlot::Thrown => &mut self.thrown,
+            EquipmentSlot::RangedWeapon => &mut self.ranged_weapon,
             EquipmentSlot::Ammo => &mut self.ammo,
 
             EquipmentSlot::MainHand => &mut self.main_hand,
@@ -285,9 +320,16 @@ impl EquipmentState {
     }
 
     /// Throw requires a weapon in the dedicated Thrown slot.
+    pub fn has_ranged_weapon(&self) -> bool {
+        matches!(
+            self.ranged_weapon.as_ref().map(|item| item.kind),
+            Some(EquipmentItemKind::Weapon(kind)) if kind.is_ranged()
+        )
+    }
+
     pub fn has_thrown_weapon(&self) -> bool {
         matches!(
-            self.thrown.as_ref().map(|item| item.kind),
+            self.ranged_weapon.as_ref().map(|item| item.kind),
             Some(EquipmentItemKind::Weapon(WeaponKind::Thrown))
         )
     }
