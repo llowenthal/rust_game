@@ -1,3 +1,4 @@
+//src/plugins/combat/abilities.rs
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -158,35 +159,34 @@ impl AbilityId {
     }
 }
 
-pub const MELEE_COOLDOWN_SECONDS: f32 = 2.4;
 pub const MELEE_RANGE: f32 = 2.5;
-pub const MELEE_DAMAGE: f32 = 10.0;
 
 #[derive(Component, Debug, Default)]
 pub struct MeleeState {
     /// Persistent auto-attack state.
     ///
-    /// Pressing the melee hotkey toggles this on/off.
-    /// Successful attacks leave melee armed.
+    /// Pressing Attack toggles this on/off.
+    /// Successful attack attempts leave melee armed.
     pub armed: bool,
 
-    /// Remaining cooldown after a successful melee hit.
+    /// Number of combat ticks remaining before another melee
+    /// swing may occur.
     ///
-    /// Cooldown starts only when an actual hit lands.
-    pub cooldown_remaining: f32,
+    /// One combat tick is currently 0.6 seconds.
+    pub cooldown_ticks: u32,
 }
 
 impl MeleeState {
     pub fn ready(&self) -> bool {
-        self.cooldown_remaining <= 0.0
+        self.cooldown_ticks == 0
     }
 
-    pub fn start_cooldown(&mut self, cooldown_seconds: f32) {
-        self.cooldown_remaining = cooldown_seconds.max(0.0);
+    pub fn start_cooldown(&mut self, cooldown_ticks: u32) {
+        self.cooldown_ticks = cooldown_ticks;
     }
 
-    pub fn tick_cooldown(&mut self, delta_seconds: f32) {
-        self.cooldown_remaining = (self.cooldown_remaining - delta_seconds).max(0.0);
+    pub fn tick_cooldown(&mut self) {
+        self.cooldown_ticks = self.cooldown_ticks.saturating_sub(1);
     }
 
     pub fn toggle(&mut self) {

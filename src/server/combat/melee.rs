@@ -1,9 +1,10 @@
+//src/server/combat/melee.rs
 use bevy::prelude::*;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, CharacterStats, CombatStats, Combatant, EquipmentState, Health,
-        MELEE_RANGE, MeleeState, is_in_front_combat_arc,
+        AbilityId, AbilityLoadout, CharacterStats, Combatant, EquipmentState, Health, MELEE_RANGE,
+        MeleeState, NaturalWeapon, PhysicalDamageType, is_in_front_combat_arc,
     },
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
@@ -14,15 +15,15 @@ use rand::Rng;
 ///
 /// Cooldown only exists after a successful hit.
 /// Being armed while out of range does not start or reset it.
-pub(crate) fn tick_melee_cooldowns(time: Res<Time>, mut combatants: Query<&mut MeleeState>) {
-    let delta = time.delta_secs();
-
+pub(crate) fn tick_melee_cooldowns(mut combatants: Query<&mut MeleeState>) {
     for mut melee in &mut combatants {
-        melee.tick_cooldown(delta);
+        melee.tick_cooldown();
     }
 }
 
-use super::{AttackOutcome, IncomingAttackKind, resolve_physical_attack_outcome};
+use super::{
+    AttackOutcome, COMBAT_TICK_SECONDS, IncomingAttackKind, resolve_physical_attack_outcome,
+};
 
 /// Resolves persistent melee auto-attacks.
 ///
@@ -46,6 +47,7 @@ pub(crate) fn resolve_melee_attacks(
             &AbilityLoadout,
             Option<&CharacterStats>,
             Option<&EquipmentState>,
+            Option<&NaturalWeapon>,
             &mut MeleeState,
         ),
         With<Combatant>,
@@ -73,6 +75,7 @@ pub(crate) fn resolve_melee_attacks(
         loadout,
         attacker_character_stats,
         attacker_equipment,
+        natural_weapon,
         mut melee,
     ) in &mut attackers
     {
@@ -138,12 +141,13 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         }
 
-        let Some(attack_speed_seconds) = melee_attack_speed(attacker_equipment) else {
-            // No valid main-hand weapon means no melee swing.
+        let Some(attack_interval_ticks) =
+            melee_attack_interval_ticks(attacker_equipment, natural_weapon)
+        else {
             continue;
         };
 
-        let Some(damage_type) = melee_damage_type(attacker_equipment) else {
+        let Some(damage_type) = melee_damage_type(attacker_equipment, natural_weapon) else {
             continue;
         };
 
@@ -158,11 +162,12 @@ pub(crate) fn resolve_melee_attacks(
             target_equipment,
         );
 
-        melee.start_cooldown(attack_speed_seconds);
+        melee.start_cooldown(attack_interval_ticks);
 
         match outcome {
             AttackOutcome::Hit => {
-                let Some(damage) = melee_damage(attacker_equipment, attacker_character_stats)
+                let Some(damage) =
+                    melee_damage(attacker_equipment, natural_weapon, attacker_character_stats)
                 else {
                     continue;
                 };
@@ -211,29 +216,54 @@ pub(crate) fn resolve_melee_attacks(
     }
 }
 
-fn melee_attack_speed(equipment: Option<&EquipmentState>) -> Option<f32> {
-    let equipment = equipment?;
+fn melee_attack_interval_ticks(
+    equipment: Option<&EquipmentState>,
+    natural_weapon: Option<&NaturalWeapon>,
+) -> Option<u32> {
+    let attack_speed_seconds = if let Some(equipment) = equipment {
+        equipment
+            .main_hand
+            .as_ref()
+            .and_then(|item| item.weapon)
+            .map(|weapon| weapon.attack_speed_seconds)
+    } else {
+        None
+    }
+    .or_else(|| natural_weapon.map(|weapon| weapon.attack_speed_seconds))?;
 
-    let main_hand = equipment.main_hand.as_ref()?;
+    let ticks = (attack_speed_seconds / COMBAT_TICK_SECONDS)
+        .round()
+        .max(1.0) as u32;
 
-    let weapon = main_hand.weapon?;
-
-    Some(weapon.attack_speed_seconds)
+    Some(ticks)
 }
 
 fn melee_damage(
     equipment: Option<&EquipmentState>,
+    natural_weapon: Option<&NaturalWeapon>,
     character_stats: Option<&CharacterStats>,
 ) -> Option<f32> {
-    let equipment = equipment?;
-
-    let main_hand = equipment.main_hand.as_ref()?;
-
-    let weapon = main_hand.weapon?;
-
     let mut rng = rand::rng();
 
-    let base_damage = rng.random_range(weapon.minimum_damage..=weapon.maximum_damage);
+    let base_damage = if let Some(equipment) = equipment {
+        if let Some(main_hand) = equipment.main_hand.as_ref() {
+            if let Some(weapon) = main_hand.weapon {
+                rng.random_range(weapon.minimum_damage..=weapon.maximum_damage)
+            } else {
+                let natural_weapon = natural_weapon?;
+
+                rng.random_range(natural_weapon.minimum_damage..=natural_weapon.maximum_damage)
+            }
+        } else {
+            let natural_weapon = natural_weapon?;
+
+            rng.random_range(natural_weapon.minimum_damage..=natural_weapon.maximum_damage)
+        }
+    } else {
+        let natural_weapon = natural_weapon?;
+
+        rng.random_range(natural_weapon.minimum_damage..=natural_weapon.maximum_damage)
+    };
 
     let damage_bonus = character_stats
         .map(|stats| stats.melee_damage)
@@ -244,12 +274,15 @@ fn melee_damage(
 
 fn melee_damage_type(
     equipment: Option<&EquipmentState>,
-) -> Option<crate::plugins::PhysicalDamageType> {
-    let equipment = equipment?;
+    natural_weapon: Option<&NaturalWeapon>,
+) -> Option<PhysicalDamageType> {
+    if let Some(equipment) = equipment {
+        if let Some(main_hand) = equipment.main_hand.as_ref() {
+            if let Some(weapon) = main_hand.weapon {
+                return Some(weapon.physical_damage_type);
+            }
+        }
+    }
 
-    let main_hand = equipment.main_hand.as_ref()?;
-
-    let weapon = main_hand.weapon?;
-
-    Some(weapon.physical_damage_type)
+    natural_weapon.map(|weapon| weapon.physical_damage_type)
 }

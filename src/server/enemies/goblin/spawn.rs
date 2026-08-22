@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    plugins::{AbilityId, AbilityLoadout, Goblin, MeleeState},
+    plugins::{AbilityId, AbilityLoadout, Goblin, MeleeState, NaturalWeapon, PhysicalDamageType},
     server::{
         enemies::{
             ai::NormalEnemyAi,
@@ -43,11 +43,16 @@ pub(crate) fn spawn_goblin(
         Goblin,
         AbilityLoadout::new([AbilityId::Attack]),
         MeleeState::default(),
-        NormalEnemyAi::new(
-            position, // Patrol up to 3 meters from spawn.
-            3.0,      // Temporary walking speed.
-            2.0,
-        ),
+        NaturalWeapon {
+            minimum_damage: 6.0,
+            maximum_damage: 10.0,
+
+            // Four future 0.6-second combat ticks.
+            attack_speed_seconds: 2.4,
+
+            physical_damage_type: PhysicalDamageType::Slash,
+        },
+        NormalEnemyAi::new(position, 3.0, 2.0),
     ));
 
     entity

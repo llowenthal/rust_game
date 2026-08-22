@@ -13,7 +13,11 @@ mod world;
 use bevy::prelude::*;
 use lightyear::prelude::ReplicationMetadata;
 
-use combat::{handle_player_ability_input, resolve_melee_attacks, tick_melee_cooldowns};
+use combat::{
+    CombatClock, CombatPhase, CombatTick, CombatTickAccumulator, drive_combat_ticks,
+    execute_queued_abilities, handle_player_ability_input, resolve_melee_attacks,
+    tick_melee_cooldowns,
+};
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
 
@@ -47,6 +51,11 @@ impl Plugin for ServerPlugin {
 
         app.init_resource::<TargetableIdAllocator>();
 
+        app.init_resource::<CombatClock>();
+        app.init_resource::<CombatTickAccumulator>();
+
+        app.add_schedule(Schedule::new(CombatTick));
+
         // Tell Lightyear how often to send replication updates.
         app.insert_resource(ReplicationMetadata::new(tick_duration()));
 
@@ -66,6 +75,7 @@ impl Plugin for ServerPlugin {
                 log_server_connections,
                 log_server_disconnections,
                 recalculate_character_stats,
+                drive_combat_ticks,
             ),
         );
 
@@ -75,10 +85,27 @@ impl Plugin for ServerPlugin {
                 apply_player_input,
                 handle_player_ability_input,
                 update_normal_enemy_ai,
-                tick_melee_cooldowns,
-                resolve_melee_attacks
-                    .after(handle_player_ability_input)
-                    .after(tick_melee_cooldowns),
+            ),
+        );
+
+        app.configure_sets(
+            CombatTick,
+            (
+                CombatPhase::Actions,
+                CombatPhase::Timers,
+                CombatPhase::Attacks,
+                CombatPhase::Effects,
+                CombatPhase::Cleanup,
+            )
+                .chain(),
+        );
+
+        app.add_systems(
+            CombatTick,
+            (
+                execute_queued_abilities.in_set(CombatPhase::Actions),
+                tick_melee_cooldowns.in_set(CombatPhase::Timers),
+                resolve_melee_attacks.in_set(CombatPhase::Attacks),
             ),
         );
 

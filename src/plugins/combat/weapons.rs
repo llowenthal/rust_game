@@ -37,3 +37,21 @@ pub struct WeaponStats {
 
     pub handedness: WeaponHandedness,
 }
+
+/// Intrinsic physical attack used by creatures that do not
+/// attack with an equipped player-style weapon.
+///
+/// Examples:
+/// - goblin claws / crude strike
+/// - wolf bite
+/// - ogre smash
+/// - boss natural attacks
+#[derive(Component, Debug, Clone, Copy, PartialEq)]
+pub struct NaturalWeapon {
+    pub minimum_damage: f32,
+    pub maximum_damage: f32,
+
+    pub attack_speed_seconds: f32,
+
+    pub physical_damage_type: PhysicalDamageType,
+}

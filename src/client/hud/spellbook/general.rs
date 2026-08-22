@@ -3,7 +3,7 @@ use bevy::{prelude::*, text::FontSize};
 
 use crate::{
     client::camera::LocalPlayer,
-    plugins::{AbilityId, AbilityKind, AbilityLoadout, AbilityTab, CombatStats, EquipmentState},
+    plugins::{AbilityId, AbilityKind, AbilityLoadout, AbilityTab, CharacterStats, EquipmentState},
 };
 
 use crate::client::hud::ability_drag::DraggableAbility;
@@ -83,7 +83,7 @@ pub(super) fn update_general_page(
     local_player: Query<
         (
             &AbilityLoadout,
-            Option<&CombatStats>,
+            Option<&CharacterStats>,
             Option<&EquipmentState>,
         ),
         With<LocalPlayer>,
@@ -102,12 +102,12 @@ pub(super) fn update_general_page(
         Option<(
             Entity,
             Vec<AbilityId>,
-            Option<CombatStats>,
+            Option<CharacterStats>,
             Option<EquipmentState>,
         )>,
     >,
 ) {
-    let Ok((loadout, combat_stats, equipment)) = local_player.single() else {
+    let Ok((loadout, character_stats, equipment)) = local_player.single() else {
         return;
     };
 
@@ -117,7 +117,7 @@ pub(super) fn update_general_page(
 
     let current_abilities = loadout.abilities.clone();
 
-    let current_stats = combat_stats.copied();
+    let current_stats = character_stats.copied();
 
     let current_equipment = equipment.cloned();
 
@@ -142,7 +142,7 @@ pub(super) fn update_general_page(
 
     commands.entity(page_entity).with_children(|page| {
         for ability in loadout.abilities_in_tab(AbilityTab::General) {
-            spawn_ability_entry(page, ability, combat_stats, equipment, &asset_server);
+            spawn_ability_entry(page, ability, character_stats, equipment, &asset_server);
         }
     });
 
@@ -157,7 +157,7 @@ pub(super) fn update_general_page(
 fn spawn_ability_entry(
     parent: &mut ChildSpawnerCommands,
     ability: AbilityId,
-    _combat_stats: Option<&CombatStats>,
+    character_stats: Option<&CharacterStats>,
     equipment: Option<&EquipmentState>,
     asset_server: &AssetServer,
 ) {
@@ -326,7 +326,7 @@ pub(super) fn update_ability_tooltip(
 
     ability_entries: Query<(&Interaction, &SpellbookAbilityEntry)>,
 
-    local_player: Query<Option<&CombatStats>, With<LocalPlayer>>,
+    local_player: Query<Option<&CharacterStats>, With<LocalPlayer>>,
 
     mut tooltip_query: Query<&mut Node, With<SpellbookAbilityTooltip>>,
 
@@ -362,7 +362,7 @@ pub(super) fn update_ability_tooltip(
 
     let definition = ability.definition();
 
-    let combat_stats = local_player.single().ok().flatten();
+    let character_stats = local_player.single().ok().flatten();
 
     tooltip.display = Display::Flex;
 
@@ -384,20 +384,20 @@ pub(super) fn update_ability_tooltip(
 
     match ability {
         AbilityId::Block => {
-            if let Some(stats) = combat_stats {
-                lines.push(format!("{:.2}% chance to block", stats.block_percentage(),));
+            if let Some(stats) = character_stats {
+                lines.push(format!("Block Rating: {:.0}", stats.block,));
             }
         }
 
         AbilityId::Dodge => {
-            if let Some(stats) = combat_stats {
-                lines.push(format!("{:.2}% chance to dodge", stats.dodge_percentage(),));
+            if let Some(stats) = character_stats {
+                lines.push(format!("Dodge Rating: {:.0}", stats.secondary.dodge,));
             }
         }
 
         AbilityId::Parry => {
-            if let Some(stats) = combat_stats {
-                lines.push(format!("{:.2}% chance to parry", stats.parry_percentage(),));
+            if let Some(stats) = character_stats {
+                lines.push(format!("Parry Rating: {:.0}", stats.secondary.parry,));
             }
         }
 

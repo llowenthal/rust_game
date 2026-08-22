@@ -10,14 +10,16 @@ use crate::server::equipment::EquipResult;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, BuffBonuses, CharacterStats, CombatStats, Combatant,
-        EquipmentState, Health, MeleeState, Player, PlayerOwner, TalentBonuses, TemporaryBonuses,
+        AbilityId, AbilityLoadout, BuffBonuses, CharacterStats, Combatant, EquipmentState, Health,
+        MeleeState, Player, PlayerOwner, TalentBonuses, TemporaryBonuses,
     },
     shared::{
         ActorProfile, CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput,
         PlayerProfile, TargetableId, apply_player_movement,
     },
 };
+
+use super::combat::QueuedAbility;
 
 /// Spawns an authoritative physics player when a client connects.
 pub(super) fn spawn_player_for_client(
@@ -80,16 +82,10 @@ pub(super) fn spawn_player_for_client(
             AbilityId::Parry,
             AbilityId::Throw,
         ]),
-        //CombatStats::default(),
-        CombatStats {
-            hit_chance: 0.90,
-            dodge_chance: 0.20,
-            parry_chance: 0.20,
-            block_chance: 0.20,
-        },
         equipment,
         CharacterStats::default(),
         MeleeState::default(),
+        QueuedAbility::default(),
         TalentBonuses::default(),
         BuffBonuses::default(),
         TemporaryBonuses::default(),
