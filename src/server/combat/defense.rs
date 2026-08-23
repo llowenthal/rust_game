@@ -26,12 +26,13 @@ pub(crate) fn resolve_physical_attack_outcome(
     defender_loadout: Option<&AbilityLoadout>,
     defender_equipment: Option<&EquipmentState>,
 ) -> AttackOutcome {
-    let roll = roll_physical_attack(damage_type, attacker_stats, defender_stats);
+    let roll = roll_physical_attack(kind, damage_type, attacker_stats, defender_stats);
 
     info!(
-        "PHYSICAL ROLL: type={:?} \
+        "PHYSICAL ROLL: kind={:?} damage_type={:?} \
      attack={:.1}/{:.1} \
      defense={:.1}/{:.1}",
+        kind,
         damage_type,
         roll.attack_roll,
         roll.max_attack_roll,
@@ -127,26 +128,37 @@ pub(crate) enum AttackOutcome {
     Blocked,
 }
 
-fn physical_attack_rating(stats: Option<&CharacterStats>, damage_type: PhysicalDamageType) -> f32 {
+fn physical_attack_rating(
+    stats: Option<&CharacterStats>,
+    kind: IncomingAttackKind,
+    damage_type: PhysicalDamageType,
+) -> f32 {
     let Some(stats) = stats else {
         return 0.0;
     };
 
-    match damage_type {
-        PhysicalDamageType::Stab => stats.attack.stab,
-        PhysicalDamageType::Slash => stats.attack.slash,
-        PhysicalDamageType::Crush => stats.attack.crush,
+    match kind {
+        IncomingAttackKind::Melee => match damage_type {
+            PhysicalDamageType::Stab => stats.attack.stab,
+            PhysicalDamageType::Slash => stats.attack.slash,
+            PhysicalDamageType::Crush => stats.attack.crush,
+        },
+
+        IncomingAttackKind::Ranged => stats.attack.ranged,
+
+        IncomingAttackKind::Spell => stats.attack.magic,
     }
 }
 
 pub(crate) fn roll_physical_attack(
+    kind: IncomingAttackKind,
     damage_type: PhysicalDamageType,
     attacker_stats: Option<&CharacterStats>,
     defender_stats: Option<&CharacterStats>,
 ) -> PhysicalAttackRoll {
-    let attack_rating = physical_attack_rating(attacker_stats, damage_type);
+    let attack_rating = physical_attack_rating(attacker_stats, kind, damage_type);
 
-    let defense_rating = physical_defense_rating(defender_stats, damage_type);
+    let defense_rating = physical_defense_rating(defender_stats, kind, damage_type);
 
     let max_attack_roll = (BASE_ATTACK_ROLL + attack_rating).max(1.0);
 
@@ -166,15 +178,25 @@ pub(crate) fn roll_physical_attack(
     }
 }
 
-fn physical_defense_rating(stats: Option<&CharacterStats>, damage_type: PhysicalDamageType) -> f32 {
+fn physical_defense_rating(
+    stats: Option<&CharacterStats>,
+    kind: IncomingAttackKind,
+    damage_type: PhysicalDamageType,
+) -> f32 {
     let Some(stats) = stats else {
         return 0.0;
     };
 
-    match damage_type {
-        PhysicalDamageType::Stab => stats.defense.stab,
-        PhysicalDamageType::Slash => stats.defense.slash,
-        PhysicalDamageType::Crush => stats.defense.crush,
+    match kind {
+        IncomingAttackKind::Melee => match damage_type {
+            PhysicalDamageType::Stab => stats.defense.stab,
+            PhysicalDamageType::Slash => stats.defense.slash,
+            PhysicalDamageType::Crush => stats.defense.crush,
+        },
+
+        IncomingAttackKind::Ranged => stats.defense.ranged,
+
+        IncomingAttackKind::Spell => stats.defense.magic,
     }
 }
 

@@ -11,18 +11,9 @@ use crate::{
 
 use rand::Rng;
 
-/// Counts down melee cooldowns.
-///
-/// Cooldown only exists after a successful hit.
-/// Being armed while out of range does not start or reset it.
-pub(crate) fn tick_melee_cooldowns(mut combatants: Query<&mut MeleeState>) {
-    for mut melee in &mut combatants {
-        melee.tick_cooldown();
-    }
-}
-
 use super::{
-    AttackOutcome, COMBAT_TICK_SECONDS, IncomingAttackKind, resolve_physical_attack_outcome,
+    AttackOutcome, COMBAT_TICK_SECONDS, CombatActionState, CombatClock, CombatRecovery,
+    IncomingAttackKind, resolve_physical_attack_outcome,
 };
 
 /// Resolves persistent melee auto-attacks.
@@ -38,6 +29,8 @@ use super::{
 /// A successful hit starts the 2.4-second cooldown but does
 /// NOT disarm the attacker.
 pub(crate) fn resolve_melee_attacks(
+    clock: Res<CombatClock>,
+
     mut attackers: Query<
         (
             Entity,
@@ -49,6 +42,8 @@ pub(crate) fn resolve_melee_attacks(
             Option<&EquipmentState>,
             Option<&NaturalWeapon>,
             &mut MeleeState,
+            &mut CombatRecovery,
+            &mut CombatActionState,
         ),
         With<Combatant>,
     >,
@@ -76,14 +71,24 @@ pub(crate) fn resolve_melee_attacks(
         attacker_character_stats,
         attacker_equipment,
         natural_weapon,
-        mut melee,
+        melee,
+        mut recovery,
+        mut action_state,
     ) in &mut attackers
     {
+        // Auto-attack is not currently armed.
         if !melee.armed {
             continue;
         }
 
-        if !melee.ready() {
+        // The previous offensive action has not recovered yet.
+        if !recovery.offensive_ready(clock.tick) {
+            continue;
+        }
+
+        // Another ability already consumed this actor's combat
+        // action for the current tick.
+        if !action_state.available(clock.tick) {
             continue;
         }
 
@@ -92,8 +97,7 @@ pub(crate) fn resolve_melee_attacks(
         }
 
         let Some(target_id) = current_target.0 else {
-            // Stay armed.
-            // A target can be selected later.
+            // Stay armed. A target can be selected later.
             continue;
         };
 
@@ -127,16 +131,17 @@ pub(crate) fn resolve_melee_attacks(
             .distance(target_transform.translation);
 
         if distance > MELEE_RANGE {
-            // Important:
-            // remain armed and do NOT start cooldown.
+            // Remain armed.
+            //
+            // Being out of range does not consume the combat
+            // action and does not begin offensive recovery.
             continue;
         }
+
         // The rear 120-degree arc is unavailable for offensive actions.
         //
         // If the target is behind the attacker, melee remains armed,
-        // but no damage occurs and no cooldown starts. If either actor
-        // moves or turns so the target enters the usable 240-degree
-        // combat arc, the attack can then fire immediately.
+        // but no swing occurs and recovery is not started.
         if !is_in_front_combat_arc(attacker_transform, target_transform.translation) {
             continue;
         }
@@ -151,6 +156,13 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         };
 
+        // -------------------------------------------------
+        // A real weapon swing occurs here.
+        // -------------------------------------------------
+        //
+        // Hit, miss, dodge, parry, and block all consume the
+        // offensive cycle because the weapon actually swung.
+
         let outcome = resolve_physical_attack_outcome(
             IncomingAttackKind::Melee,
             damage_type,
@@ -162,7 +174,9 @@ pub(crate) fn resolve_melee_attacks(
             target_equipment,
         );
 
-        melee.start_cooldown(attack_interval_ticks);
+        recovery.begin_offensive_recovery(clock.tick, attack_interval_ticks);
+
+        action_state.consume(clock.tick);
 
         match outcome {
             AttackOutcome::Hit => {
@@ -176,7 +190,7 @@ pub(crate) fn resolve_melee_attacks(
 
                 info!(
                     "MELEE: '{}' hit '{}' for {:.0} damage \
-         (health {:.0}/{:.0})",
+                     (health {:.0}/{:.0})",
                     attacker_profile.display_name,
                     target_profile.display_name,
                     damage,

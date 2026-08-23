@@ -19,7 +19,7 @@ use crate::{
     },
 };
 
-use super::combat::QueuedAbility;
+use super::combat::{CombatActionState, CombatRecovery, PendingOffensiveAbility, QueuedAbility};
 
 /// Spawns an authoritative physics player when a client connects.
 pub(super) fn spawn_player_for_client(
@@ -81,11 +81,15 @@ pub(super) fn spawn_player_for_client(
             AbilityId::Dodge,
             AbilityId::Parry,
             AbilityId::Throw,
+            AbilityId::Taunt,
         ]),
         equipment,
         CharacterStats::default(),
         MeleeState::default(),
+        CombatRecovery::default(),
+        CombatActionState::default(),
         QueuedAbility::default(),
+        PendingOffensiveAbility::default(),
         TalentBonuses::default(),
         BuffBonuses::default(),
         TemporaryBonuses::default(),

@@ -11,6 +11,24 @@ pub const FRONT_COMBAT_ARC_DEGREES: f32 = 240.0;
 /// Total angle considered directly behind an actor.
 pub const BACK_COMBAT_ARC_DEGREES: f32 = 120.0;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AbilityRecoveryPolicy {
+    Offensive,
+    BypassOffensiveRecovery,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CombatActionPolicy {
+    ConsumesAction,
+    DoesNotConsumeAction,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct ActiveAbilityRules {
+    pub recovery_policy: AbilityRecoveryPolicy,
+    pub action_policy: CombatActionPolicy,
+}
+
 /// Identifies a spellbook tab.
 ///
 /// The system is intentionally capable of supporting eight tabs.
@@ -34,43 +52,30 @@ pub enum AbilityKind {
 /// and later by the client spellbook/action bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Reflect)]
 pub enum AbilityId {
-    /// Persistent melee auto-attack.
     Attack,
-
-    /// Passive chance to block melee/ranged attacks.
     Block,
-
-    /// Passive chance to dodge melee/ranged attacks.
     Dodge,
-
-    /// Passive chance to parry melee attacks.
     Parry,
-
-    /// Ranged thrown-weapon attack.
     Throw,
 
-    // Future abilities.
+    Taunt,
+
     FireBow,
     Heal,
     IceBolt,
 }
 
-/// Static metadata describing an ability.
-///
-/// These values define what the ability is. Dynamic values such as
-/// block/dodge/parry percentages will come from server-authoritative
-/// combat stats instead.
-#[derive(Debug, Clone, Copy)]
 pub struct AbilityDefinition {
     pub id: AbilityId,
     pub tab: AbilityTab,
     pub kind: AbilityKind,
 
     pub name: &'static str,
-
     pub subtext: &'static str,
-
     pub description: &'static str,
+
+    /// Execution rules exist only for active abilities.
+    pub active_rules: Option<ActiveAbilityRules>,
 }
 
 impl AbilityId {
@@ -80,54 +85,68 @@ impl AbilityId {
                 id: self,
                 tab: AbilityTab::General,
                 kind: AbilityKind::Active,
+
                 name: "Attack",
                 subtext: "Attack every 2.4 seconds",
                 description: "Automatically attacks the selected target while in melee range.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
+
+                    action_policy: CombatActionPolicy::DoesNotConsumeAction,
+                }),
+            },
+
+            AbilityId::Taunt => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::General,
+                kind: AbilityKind::Active,
+
+                name: "Taunt",
+                subtext: "Utility",
+                description: "Forces the selected enemy to focus on you.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
+
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
             },
 
             AbilityId::Block => AbilityDefinition {
                 id: self,
                 tab: AbilityTab::General,
                 kind: AbilityKind::Passive,
+
                 name: "Block",
                 subtext: "Requires shield",
-                description: "Gives a chance to block enemy melee and ranged attacks.",
+                description: "Allows the character to block eligible physical attacks.",
+
+                active_rules: None,
             },
 
             AbilityId::Dodge => AbilityDefinition {
                 id: self,
                 tab: AbilityTab::General,
                 kind: AbilityKind::Passive,
+
                 name: "Dodge",
                 subtext: "",
-                description: "Gives a chance to dodge enemy melee and ranged attacks.",
+                description: "Allows the character to dodge eligible attacks.",
+
+                active_rules: None,
             },
 
             AbilityId::Parry => AbilityDefinition {
                 id: self,
                 tab: AbilityTab::General,
                 kind: AbilityKind::Passive,
+
                 name: "Parry",
                 subtext: "Requires Melee Weapon",
-                description: "Gives a chance to parry enemy melee attacks.",
-            },
+                description: "Allows the character to parry eligible melee attacks.",
 
-            AbilityId::Throw => AbilityDefinition {
-                id: self,
-                tab: AbilityTab::General,
-                kind: AbilityKind::Active,
-                name: "Throw",
-                subtext: "8-30 yd range\nAttack speed 2.4 sec cooldown",
-                description: "Fire held thrown weapon at the target.",
-            },
-
-            AbilityId::FireBow => AbilityDefinition {
-                id: self,
-                tab: AbilityTab::General,
-                kind: AbilityKind::Active,
-                name: "Fire Bow",
-                subtext: "",
-                description: "",
+                active_rules: None,
             },
 
             AbilityId::Heal => AbilityDefinition {
@@ -137,6 +156,39 @@ impl AbilityId {
                 name: "Heal",
                 subtext: "",
                 description: "",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
+            },
+
+            AbilityId::Throw => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::General,
+                kind: AbilityKind::Active,
+                name: "Throw",
+                subtext: "8-30 yd range\nAttack speed 2.4 sec cooldown",
+                description: "Fire held thrown weapon at the target.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::Offensive,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
+            },
+
+            AbilityId::FireBow => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::General,
+                kind: AbilityKind::Active,
+                name: "Fire Bow",
+                subtext: "",
+                description: "",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::Offensive,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
             },
 
             AbilityId::IceBolt => AbilityDefinition {
@@ -146,6 +198,11 @@ impl AbilityId {
                 name: "Ice Bolt",
                 subtext: "",
                 description: "",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::Offensive,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
             },
         }
     }
@@ -163,32 +220,11 @@ pub const MELEE_RANGE: f32 = 2.5;
 
 #[derive(Component, Debug, Default)]
 pub struct MeleeState {
-    /// Persistent auto-attack state.
-    ///
-    /// Pressing Attack toggles this on/off.
-    /// Successful attack attempts leave melee armed.
+    /// Persistent auto-attack intent.
     pub armed: bool,
-
-    /// Number of combat ticks remaining before another melee
-    /// swing may occur.
-    ///
-    /// One combat tick is currently 0.6 seconds.
-    pub cooldown_ticks: u32,
 }
 
 impl MeleeState {
-    pub fn ready(&self) -> bool {
-        self.cooldown_ticks == 0
-    }
-
-    pub fn start_cooldown(&mut self, cooldown_ticks: u32) {
-        self.cooldown_ticks = cooldown_ticks;
-    }
-
-    pub fn tick_cooldown(&mut self) {
-        self.cooldown_ticks = self.cooldown_ticks.saturating_sub(1);
-    }
-
     pub fn toggle(&mut self) {
         self.armed = !self.armed;
     }

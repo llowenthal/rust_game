@@ -16,8 +16,9 @@ pub use stat_sources::{BuffBonuses, TalentBonuses, TemporaryBonuses};
 pub use character_stats::CharacterStats;
 
 pub use abilities::{
-    AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityTab, BACK_COMBAT_ARC_DEGREES,
-    FRONT_COMBAT_ARC_DEGREES, MELEE_RANGE, MeleeState,
+    AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityRecoveryPolicy, AbilityTab,
+    ActiveAbilityRules, BACK_COMBAT_ARC_DEGREES, CombatActionPolicy, FRONT_COMBAT_ARC_DEGREES,
+    MELEE_RANGE, MeleeState,
 };
 
 pub use equipment::{

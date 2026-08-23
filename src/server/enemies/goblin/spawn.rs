@@ -12,6 +12,8 @@ use crate::{
     shared::EnemyKind,
 };
 
+use crate::server::combat::{CombatActionState, CombatRecovery};
+
 /// Spawns one authoritative goblin.
 ///
 /// Goblin-specific code only provides its own profile/stats.
@@ -43,6 +45,8 @@ pub(crate) fn spawn_goblin(
         Goblin,
         AbilityLoadout::new([AbilityId::Attack]),
         MeleeState::default(),
+        CombatRecovery::default(),
+        CombatActionState::default(),
         NaturalWeapon {
             minimum_damage: 6.0,
             maximum_damage: 10.0,

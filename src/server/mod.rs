@@ -16,7 +16,7 @@ use lightyear::prelude::ReplicationMetadata;
 use combat::{
     CombatClock, CombatPhase, CombatTick, CombatTickAccumulator, drive_combat_ticks,
     execute_queued_abilities, handle_player_ability_input, resolve_melee_attacks,
-    tick_melee_cooldowns,
+    resolve_pending_offensive_abilities,
 };
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
@@ -56,6 +56,18 @@ impl Plugin for ServerPlugin {
 
         app.add_schedule(Schedule::new(CombatTick));
 
+        app.configure_sets(
+            CombatTick,
+            (
+                CombatPhase::Actions,
+                CombatPhase::Timers,
+                CombatPhase::Attacks,
+                CombatPhase::Effects,
+                CombatPhase::Cleanup,
+            )
+                .chain(),
+        );
+
         // Tell Lightyear how often to send replication updates.
         app.insert_resource(ReplicationMetadata::new(tick_duration()));
 
@@ -88,23 +100,11 @@ impl Plugin for ServerPlugin {
             ),
         );
 
-        app.configure_sets(
-            CombatTick,
-            (
-                CombatPhase::Actions,
-                CombatPhase::Timers,
-                CombatPhase::Attacks,
-                CombatPhase::Effects,
-                CombatPhase::Cleanup,
-            )
-                .chain(),
-        );
-
         app.add_systems(
             CombatTick,
             (
                 execute_queued_abilities.in_set(CombatPhase::Actions),
-                tick_melee_cooldowns.in_set(CombatPhase::Timers),
+                resolve_pending_offensive_abilities.in_set(CombatPhase::Attacks),
                 resolve_melee_attacks.in_set(CombatPhase::Attacks),
             ),
         );
