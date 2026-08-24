@@ -17,8 +17,8 @@ pub use character_stats::CharacterStats;
 
 pub use abilities::{
     AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityRecoveryPolicy, AbilityTab,
-    ActiveAbilityRules, BACK_COMBAT_ARC_DEGREES, CombatActionPolicy, FRONT_COMBAT_ARC_DEGREES,
-    MELEE_RANGE, MeleeState,
+    ActiveAbilityRules, AutoAttackState, CombatActionPolicy,
+    MELEE_RANGE,
 };
 
 pub use equipment::{
@@ -33,7 +33,7 @@ pub use item_effects::{ItemEffect, ItemEffectId, ItemEffectStacking};
 
 pub use item_stats::{AttackBonuses, DefenseBonuses, PrimaryStats, SecondaryStats, StatBonuses};
 
-pub use weapons::{NaturalWeapon, PhysicalDamageType, WeaponHandedness, WeaponStats};
+pub use weapons::{CombatStyle, NaturalWeapon, WeaponHandedness, WeaponStats};
 
 pub use systems::{apply_damage, apply_healing};
 

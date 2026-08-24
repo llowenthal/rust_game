@@ -1,9 +1,10 @@
+//src/server/equipment/starter.rs
 use bevy::prelude::*;
 
 use crate::{
     plugins::{
         AttackBonuses, DefenseBonuses, EquipmentItemKind, EquipmentSlot, EquipmentState,
-        EquippedItem, ItemId, PhysicalDamageType, PrimaryStats, SecondaryStats, StatBonuses,
+        EquippedItem, ItemId, MELEE_RANGE, PrimaryStats, SecondaryStats, StatBonuses,
         WeaponHandedness, WeaponKind, WeaponStats,
     },
     shared::PlayerClass,
@@ -29,12 +30,11 @@ pub(crate) fn equip_starter_items(class: PlayerClass, equipment: &mut EquipmentS
         .with_weapon_stats(WeaponStats {
             minimum_damage: 12.0,
             maximum_damage: 18.0,
+            maximum_range: MELEE_RANGE,
 
             // This will eventually become 4 combat ticks:
             // 2.4 / 0.6 = 4.
             attack_speed_seconds: 2.4,
-
-            physical_damage_type: PhysicalDamageType::Slash,
 
             handedness: WeaponHandedness::OneHanded,
         })
@@ -52,7 +52,7 @@ pub(crate) fn equip_starter_items(class: PlayerClass, equipment: &mut EquipmentS
             },
 
             attack: AttackBonuses {
-                slash: 7.0,
+                melee: 7.0,
                 ..default()
             },
 
@@ -72,9 +72,7 @@ pub(crate) fn equip_starter_items(class: PlayerClass, equipment: &mut EquipmentS
                 block: 8.0,
 
                 defense: DefenseBonuses {
-                    slash: 3.0,
-                    crush: 3.0,
-                    stab: 3.0,
+                    melee: 3.0,
                     ..default()
                 },
 
@@ -83,46 +81,44 @@ pub(crate) fn equip_starter_items(class: PlayerClass, equipment: &mut EquipmentS
         ),
     );
 
-    let thrown_result = equip_item(
-        class,
-        equipment,
-        EquipmentSlot::RangedWeapon,
-        EquippedItem::new(
-            ItemId(3),
-            "Training Throwing Knife",
-            EquipmentItemKind::Weapon(WeaponKind::Thrown),
-        )
-        .with_weapon_stats(WeaponStats {
-            minimum_damage: 8.0,
-            maximum_damage: 12.0,
+    // let ranged_result = equip_item(
+    //     class,
+    //     equipment,
+    //     EquipmentSlot::MainHand,
+    //     EquippedItem::new(
+    //         ItemId(3),
+    //         "Training Bow",
+    //         EquipmentItemKind::Weapon(WeaponKind::Bow),
+    //     )
+    //     .with_weapon_stats(WeaponStats {
+    //         minimum_damage: 9.0,
+    //         maximum_damage: 14.0,
 
-            // Four combat ticks for now.
-            attack_speed_seconds: 2.4,
+    //         // Four combat ticks.
+    //         attack_speed_seconds: 2.4,
 
-            physical_damage_type: PhysicalDamageType::Stab,
+    //         maximum_range: 30.0,
 
-            handedness: WeaponHandedness::OneHanded,
-        })
-        .with_bonuses(StatBonuses {
-            ranged_damage: 2.0,
+    //         handedness: WeaponHandedness::TwoHanded,
+    //     })
+    //     .with_bonuses(StatBonuses {
+    //         ranged_damage: 2.0,
 
-            attack: AttackBonuses {
-                ranged: 5.0,
-                ..default()
-            },
+    //         attack: AttackBonuses {
+    //             ranged: 5.0,
+    //             ..default()
+    //         },
 
-            ..default()
-        }),
-    );
+    //         ..default()
+    //     }),
+    // );
 
     info!(
         "SERVER EQUIPMENT: class={}, \
      training sword={:?}, \
-     training shield={:?}, \
-     training thrown weapon={:?}",
+     training shield={:?}",
         class.label(),
         sword_result,
         shield_result,
-        thrown_result,
     );
 }

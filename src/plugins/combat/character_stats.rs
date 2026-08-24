@@ -49,17 +49,13 @@ impl CharacterStats {
         self.ranged_damage += bonuses.ranged_damage;
         self.magic_damage += bonuses.magic_damage;
 
-        self.attack.stab += bonuses.attack.stab;
-        self.attack.slash += bonuses.attack.slash;
-        self.attack.crush += bonuses.attack.crush;
-        self.attack.magic += bonuses.attack.magic;
+        self.attack.melee += bonuses.attack.melee;
         self.attack.ranged += bonuses.attack.ranged;
+        self.attack.magic += bonuses.attack.magic;
 
-        self.defense.stab += bonuses.defense.stab;
-        self.defense.slash += bonuses.defense.slash;
-        self.defense.crush += bonuses.defense.crush;
-        self.defense.magic += bonuses.defense.magic;
+        self.defense.melee += bonuses.defense.melee;
         self.defense.ranged += bonuses.defense.ranged;
+        self.defense.magic += bonuses.defense.magic;
 
         self.secondary.critical_strike += bonuses.secondary.critical_strike;
 

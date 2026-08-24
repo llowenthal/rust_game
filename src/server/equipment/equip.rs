@@ -57,12 +57,6 @@ pub(crate) fn equip_item(
         }
     }
 
-    // RangedWeapon is deliberately independent of MainHand /
-    // OffHand. This permits combinations such as:
-    //
-    // MainHand: Staff
-    // RangedWeapon: Wand
-
     equipment.equip(slot, item);
 
     EquipResult::Equipped

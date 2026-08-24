@@ -1,6 +1,6 @@
 use bevy::prelude::*;
 
-use crate::{plugins::AbilityId, shared::PlayerInput};
+use crate::plugins::AbilityId;
 
 use super::input::PendingPlayerInput;
 

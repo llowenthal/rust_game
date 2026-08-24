@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 
 use crate::{
-    plugins::{AbilityId, AbilityLoadout, Goblin, MeleeState, NaturalWeapon, PhysicalDamageType},
+    plugins::{AbilityId, AbilityLoadout, AutoAttackState, CombatStyle, Goblin, NaturalWeapon},
     server::{
         enemies::{
             ai::NormalEnemyAi,
@@ -43,18 +43,15 @@ pub(crate) fn spawn_goblin(
     // Goblin-specific identity.
     commands.entity(entity).insert((
         Goblin,
-        AbilityLoadout::new([AbilityId::Attack]),
-        MeleeState::default(),
+        AbilityLoadout::new([AbilityId::AutoAttack]),
+        AutoAttackState::default(),
         CombatRecovery::default(),
         CombatActionState::default(),
         NaturalWeapon {
-            minimum_damage: 6.0,
+            minimum_damage: 5.0,
             maximum_damage: 10.0,
-
-            // Four future 0.6-second combat ticks.
             attack_speed_seconds: 2.4,
-
-            physical_damage_type: PhysicalDamageType::Slash,
+            style: CombatStyle::Melee,
         },
         NormalEnemyAi::new(position, 3.0, 2.0),
     ));

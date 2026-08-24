@@ -1,34 +1,29 @@
-//src/server/combat/melee.rs
 use bevy::prelude::*;
+use rand::Rng;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, CharacterStats, Combatant, EquipmentState, Health, MELEE_RANGE,
-        MeleeState, NaturalWeapon, PhysicalDamageType, is_in_front_combat_arc,
+        AbilityId, AbilityLoadout, AutoAttackState, CharacterStats, CombatStyle, Combatant,
+        EquipmentItemKind, EquipmentState, Health, MELEE_RANGE, NaturalWeapon,
+        is_in_front_combat_arc,
     },
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
-
-use rand::Rng;
 
 use super::{
     AttackOutcome, COMBAT_TICK_SECONDS, CombatActionState, CombatClock, CombatRecovery,
     IncomingAttackKind, resolve_physical_attack_outcome,
 };
 
-/// Resolves persistent melee auto-attacks.
+/// Resolves persistent auto-attacks.
 ///
-/// An armed combatant attacks whenever:
+/// Auto Attack itself is only an enabled/disabled state.
 ///
-/// - it possesses Melee
-/// - its cooldown is ready
-/// - it has a valid CurrentTarget
-/// - that target is alive
-/// - that target is within melee range
+/// The equipped main-hand weapon determines whether the attack
+/// uses Melee, Ranged, or Magic combat rules.
 ///
-/// A successful hit starts the 2.4-second cooldown but does
-/// NOT disarm the attacker.
-pub(crate) fn resolve_melee_attacks(
+/// Creatures without equipped weapons may fall back to NaturalWeapon.
+pub(crate) fn resolve_auto_attacks(
     clock: Res<CombatClock>,
 
     mut attackers: Query<
@@ -41,7 +36,7 @@ pub(crate) fn resolve_melee_attacks(
             Option<&CharacterStats>,
             Option<&EquipmentState>,
             Option<&NaturalWeapon>,
-            &mut MeleeState,
+            &AutoAttackState,
             &mut CombatRecovery,
             &mut CombatActionState,
         ),
@@ -71,33 +66,42 @@ pub(crate) fn resolve_melee_attacks(
         attacker_character_stats,
         attacker_equipment,
         natural_weapon,
-        melee,
+        auto_attack,
         mut recovery,
         mut action_state,
     ) in &mut attackers
     {
-        // Auto-attack is not currently armed.
-        if !melee.armed {
+        // -------------------------------------------------
+        // Auto Attack state
+        // -------------------------------------------------
+
+        if !auto_attack.enabled {
             continue;
         }
 
-        // The previous offensive action has not recovered yet.
+        if !loadout.has(AbilityId::AutoAttack) {
+            continue;
+        }
+
+        // -------------------------------------------------
+        // Shared offensive timing
+        // -------------------------------------------------
+
         if !recovery.offensive_ready(clock.tick) {
             continue;
         }
 
-        // Another ability already consumed this actor's combat
-        // action for the current tick.
         if !action_state.available(clock.tick) {
             continue;
         }
 
-        if !loadout.has(AbilityId::Attack) {
-            continue;
-        }
+        // -------------------------------------------------
+        // Shared target validation
+        // -------------------------------------------------
 
         let Some(target_id) = current_target.0 else {
-            // Stay armed. A target can be selected later.
+            // Auto Attack remains enabled.
+            // Selecting a target later allows attacking to begin.
             continue;
         };
 
@@ -117,7 +121,6 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         };
 
-        // Melee should never damage the attacker itself.
         if target_entity == attacker_entity {
             continue;
         }
@@ -126,46 +129,85 @@ pub(crate) fn resolve_melee_attacks(
             continue;
         }
 
-        let distance = attacker_transform
-            .translation
-            .distance(target_transform.translation);
+        // -------------------------------------------------
+        // Facing
+        // -------------------------------------------------
 
-        if distance > MELEE_RANGE {
-            // Remain armed.
-            //
-            // Being out of range does not consume the combat
-            // action and does not begin offensive recovery.
-            continue;
-        }
-
-        // The rear 120-degree arc is unavailable for offensive actions.
-        //
-        // If the target is behind the attacker, melee remains armed,
-        // but no swing occurs and recovery is not started.
         if !is_in_front_combat_arc(attacker_transform, target_transform.translation) {
             continue;
         }
 
+        let distance = attacker_transform
+            .translation
+            .distance(target_transform.translation);
+
+        // -------------------------------------------------
+        // Determine weapon and combat style
+        // -------------------------------------------------
+
+        let equipped_weapon = attacker_equipment
+            .and_then(|equipment| equipment.main_hand.as_ref())
+            .and_then(|item| {
+                let EquipmentItemKind::Weapon(kind) = item.kind else {
+                    return None;
+                };
+
+                let weapon = item.weapon?;
+
+                Some((kind, weapon))
+            });
+
+        let style = if let Some((kind, _)) = equipped_weapon {
+            kind.combat_style()
+        } else if let Some(natural_weapon) = natural_weapon {
+            natural_weapon.style
+        } else {
+            // No valid weapon means there is nothing with which
+            // to perform an Auto Attack.
+            continue;
+        };
+
+        // -------------------------------------------------
+        // Range
+        // -------------------------------------------------
+
+        let maximum_range = if let Some((_, weapon)) = equipped_weapon {
+            weapon.maximum_range
+        } else {
+            // Natural weapons currently use melee range.
+            MELEE_RANGE
+        };
+
+        if distance > maximum_range {
+            continue;
+        }
+
+        // -------------------------------------------------
+        // Combat triangle
+        // -------------------------------------------------
+
+        let attack_kind = match style {
+            CombatStyle::Melee => IncomingAttackKind::Melee,
+            CombatStyle::Ranged => IncomingAttackKind::Ranged,
+            CombatStyle::Magic => IncomingAttackKind::Spell,
+        };
+
+        // -------------------------------------------------
+        // Weapon speed
+        // -------------------------------------------------
+
         let Some(attack_interval_ticks) =
-            melee_attack_interval_ticks(attacker_equipment, natural_weapon)
+            auto_attack_interval_ticks(attacker_equipment, natural_weapon)
         else {
             continue;
         };
 
-        let Some(damage_type) = melee_damage_type(attacker_equipment, natural_weapon) else {
-            continue;
-        };
-
         // -------------------------------------------------
-        // A real weapon swing occurs here.
+        // Accuracy / defense roll
         // -------------------------------------------------
-        //
-        // Hit, miss, dodge, parry, and block all consume the
-        // offensive cycle because the weapon actually swung.
 
         let outcome = resolve_physical_attack_outcome(
-            IncomingAttackKind::Melee,
-            damage_type,
+            attack_kind,
             attacker_transform.translation,
             attacker_character_stats,
             target_transform,
@@ -174,23 +216,34 @@ pub(crate) fn resolve_melee_attacks(
             target_equipment,
         );
 
+        // Any real attack attempt consumes the offensive cycle.
+        //
+        // Hit, miss, dodge, parry, and block all count.
         recovery.begin_offensive_recovery(clock.tick, attack_interval_ticks);
 
         action_state.consume(clock.tick);
 
+        // -------------------------------------------------
+        // Result
+        // -------------------------------------------------
+
         match outcome {
             AttackOutcome::Hit => {
-                let Some(damage) =
-                    melee_damage(attacker_equipment, natural_weapon, attacker_character_stats)
-                else {
+                let Some(damage) = auto_attack_damage(
+                    attacker_equipment,
+                    natural_weapon,
+                    attacker_character_stats,
+                    style,
+                ) else {
                     continue;
                 };
 
                 target_health.damage(damage);
 
                 info!(
-                    "MELEE: '{}' hit '{}' for {:.0} damage \
+                    "AUTO ATTACK ({:?}): '{}' hit '{}' for {:.0} damage \
                      (health {:.0}/{:.0})",
+                    style,
                     attacker_profile.display_name,
                     target_profile.display_name,
                     damage,
@@ -201,49 +254,48 @@ pub(crate) fn resolve_melee_attacks(
 
             AttackOutcome::Dodged => {
                 info!(
-                    "MELEE: '{}' dodged '{}'",
-                    target_profile.display_name, attacker_profile.display_name,
+                    "AUTO ATTACK ({:?}): '{}' dodged '{}'",
+                    style, target_profile.display_name, attacker_profile.display_name,
                 );
             }
 
             AttackOutcome::Parried => {
                 info!(
-                    "MELEE: '{}' parried '{}'",
-                    target_profile.display_name, attacker_profile.display_name,
+                    "AUTO ATTACK ({:?}): '{}' parried '{}'",
+                    style, target_profile.display_name, attacker_profile.display_name,
                 );
             }
 
             AttackOutcome::Blocked => {
                 info!(
-                    "MELEE: '{}' blocked '{}'",
-                    target_profile.display_name, attacker_profile.display_name,
+                    "AUTO ATTACK ({:?}): '{}' blocked '{}'",
+                    style, target_profile.display_name, attacker_profile.display_name,
                 );
             }
 
             AttackOutcome::Missed => {
                 info!(
-                    "MELEE: '{}' missed '{}'",
-                    attacker_profile.display_name, target_profile.display_name,
+                    "AUTO ATTACK ({:?}): '{}' missed '{}'",
+                    style, attacker_profile.display_name, target_profile.display_name,
                 );
             }
         }
     }
 }
 
-fn melee_attack_interval_ticks(
+/// Converts the equipped weapon's attack speed into authoritative
+/// 0.6-second combat ticks.
+///
+/// Creatures without equipped weapons fall back to NaturalWeapon.
+fn auto_attack_interval_ticks(
     equipment: Option<&EquipmentState>,
     natural_weapon: Option<&NaturalWeapon>,
 ) -> Option<u32> {
-    let attack_speed_seconds = if let Some(equipment) = equipment {
-        equipment
-            .main_hand
-            .as_ref()
-            .and_then(|item| item.weapon)
-            .map(|weapon| weapon.attack_speed_seconds)
-    } else {
-        None
-    }
-    .or_else(|| natural_weapon.map(|weapon| weapon.attack_speed_seconds))?;
+    let attack_speed_seconds = equipment
+        .and_then(|equipment| equipment.main_hand.as_ref())
+        .and_then(|item| item.weapon)
+        .map(|weapon| weapon.attack_speed_seconds)
+        .or_else(|| natural_weapon.map(|weapon| weapon.attack_speed_seconds))?;
 
     let ticks = (attack_speed_seconds / COMBAT_TICK_SECONDS)
         .round()
@@ -252,51 +304,53 @@ fn melee_attack_interval_ticks(
     Some(ticks)
 }
 
-fn melee_damage(
+/// Rolls base weapon damage and applies the percentage damage
+/// modifier corresponding to the current combat style.
+///
+/// Examples:
+///
+/// melee_damage = 0.10  -> +10%
+/// ranged_damage = 0.20 -> +20%
+/// magic_damage = 0.05  -> +5%
+fn auto_attack_damage(
     equipment: Option<&EquipmentState>,
     natural_weapon: Option<&NaturalWeapon>,
     character_stats: Option<&CharacterStats>,
+    style: CombatStyle,
 ) -> Option<f32> {
     let mut rng = rand::rng();
 
-    let base_damage = if let Some(equipment) = equipment {
-        if let Some(main_hand) = equipment.main_hand.as_ref() {
-            if let Some(weapon) = main_hand.weapon {
-                rng.random_range(weapon.minimum_damage..=weapon.maximum_damage)
-            } else {
-                let natural_weapon = natural_weapon?;
-
-                rng.random_range(natural_weapon.minimum_damage..=natural_weapon.maximum_damage)
-            }
-        } else {
-            let natural_weapon = natural_weapon?;
-
-            rng.random_range(natural_weapon.minimum_damage..=natural_weapon.maximum_damage)
-        }
+    let base_damage = if let Some(weapon) = equipment
+        .and_then(|equipment| equipment.main_hand.as_ref())
+        .and_then(|item| item.weapon)
+    {
+        rng.random_range(weapon.minimum_damage..=weapon.maximum_damage)
     } else {
         let natural_weapon = natural_weapon?;
 
         rng.random_range(natural_weapon.minimum_damage..=natural_weapon.maximum_damage)
     };
 
-    let damage_bonus = character_stats
-        .map(|stats| stats.melee_damage)
-        .unwrap_or(0.0);
-
-    Some(base_damage + damage_bonus)
-}
-
-fn melee_damage_type(
-    equipment: Option<&EquipmentState>,
-    natural_weapon: Option<&NaturalWeapon>,
-) -> Option<PhysicalDamageType> {
-    if let Some(equipment) = equipment {
-        if let Some(main_hand) = equipment.main_hand.as_ref() {
-            if let Some(weapon) = main_hand.weapon {
-                return Some(weapon.physical_damage_type);
+    let damage = character_stats
+        .map(|stats| match style {
+            CombatStyle::Melee => {
+                // Flat melee damage bonus.
+                base_damage + stats.melee_damage
             }
-        }
-    }
 
-    natural_weapon.map(|weapon| weapon.physical_damage_type)
+            CombatStyle::Ranged => {
+                // Flat ranged damage bonus.
+                base_damage + stats.ranged_damage
+            }
+
+            CombatStyle::Magic => {
+                // Percentage magic damage modifier.
+                //
+                // 0.05 = +5%
+                base_damage * (1.0 + stats.magic_damage)
+            }
+        })
+        .unwrap_or(base_damage);
+
+    Some(damage)
 }

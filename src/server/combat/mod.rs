@@ -11,7 +11,7 @@ pub(crate) use abilities::{
 
 pub(crate) use defense::{AttackOutcome, IncomingAttackKind, resolve_physical_attack_outcome};
 
-pub(crate) use melee::resolve_melee_attacks;
+pub(crate) use melee::resolve_auto_attacks;
 
 pub(crate) use clock::{
     COMBAT_TICK_SECONDS, CombatClock, CombatPhase, CombatTick, CombatTickAccumulator,

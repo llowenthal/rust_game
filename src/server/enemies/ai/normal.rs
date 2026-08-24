@@ -2,7 +2,7 @@ use avian3d::prelude::{LinearVelocity, Rotation};
 use bevy::prelude::*;
 
 use crate::{
-    plugins::{Health, MeleeState, Player},
+    plugins::{AutoAttackState, Health, Player},
     shared::{CurrentTarget, TargetableId},
 };
 
@@ -15,7 +15,7 @@ pub(crate) fn update_normal_enemy_ai(
         &mut LinearVelocity,
         &mut NormalEnemyAi,
         &mut CurrentTarget,
-        &mut MeleeState,
+        &mut AutoAttackState,
     )>,
 
     players: Query<(&TargetableId, &Transform, &Health), With<Player>>,
@@ -26,7 +26,7 @@ pub(crate) fn update_normal_enemy_ai(
         mut velocity,
         mut ai,
         mut current_target,
-        mut melee_state,
+        mut auto_attack,
     ) in &mut enemies
     {
         // -------------------------------------------------
@@ -55,7 +55,7 @@ pub(crate) fn update_normal_enemy_ai(
 
         let Some((target_id, target_transform, _target_health)) = target_player else {
             current_target.0 = None;
-            melee_state.armed = false;
+            auto_attack.enabled = false;
 
             match ai.state {
                 EnemyAiState::ReturnHome => {
@@ -110,7 +110,7 @@ pub(crate) fn update_normal_enemy_ai(
 
         if distance_from_home > ai.leash_radius {
             current_target.0 = None;
-            melee_state.armed = false;
+            auto_attack.enabled = false;
 
             ai.state = EnemyAiState::ReturnHome;
 
@@ -153,7 +153,7 @@ pub(crate) fn update_normal_enemy_ai(
             velocity.z = 0.0;
 
             // Let the shared melee system do the damage.
-            melee_state.armed = true;
+            auto_attack.enabled = true;
 
             continue;
         }
@@ -162,7 +162,7 @@ pub(crate) fn update_normal_enemy_ai(
         // Chase target
         // -------------------------------------------------
 
-        melee_state.armed = false;
+        auto_attack.enabled = false;
 
         move_toward(
             enemy_transform.translation,

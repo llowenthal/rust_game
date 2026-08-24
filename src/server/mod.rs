@@ -15,13 +15,13 @@ use lightyear::prelude::ReplicationMetadata;
 
 use combat::{
     CombatClock, CombatPhase, CombatTick, CombatTickAccumulator, drive_combat_ticks,
-    execute_queued_abilities, handle_player_ability_input, resolve_melee_attacks,
+    execute_queued_abilities, handle_player_ability_input, resolve_auto_attacks,
     resolve_pending_offensive_abilities,
 };
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
 
-use equipment::recalculate_character_stats;
+use equipment::{handle_equip_inventory_item_requests, recalculate_character_stats};
 
 use enemies::ai::update_normal_enemy_ai;
 
@@ -84,6 +84,7 @@ impl Plugin for ServerPlugin {
             (
                 handle_player_profile_requests,
                 handle_target_requests,
+                handle_equip_inventory_item_requests,
                 log_server_connections,
                 log_server_disconnections,
                 recalculate_character_stats,
@@ -105,7 +106,7 @@ impl Plugin for ServerPlugin {
             (
                 execute_queued_abilities.in_set(CombatPhase::Actions),
                 resolve_pending_offensive_abilities.in_set(CombatPhase::Attacks),
-                resolve_melee_attacks.in_set(CombatPhase::Attacks),
+                resolve_auto_attacks.in_set(CombatPhase::Attacks),
             ),
         );
 

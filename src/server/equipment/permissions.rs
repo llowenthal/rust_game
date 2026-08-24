@@ -1,3 +1,4 @@
+//src/server/equipment/permissions.rs
 use crate::{
     plugins::{EquipmentItemKind, EquipmentSlot, EquippedItem, WeaponKind},
     shared::PlayerClass,
@@ -19,7 +20,6 @@ pub(crate) fn can_equip_weapon(class: PlayerClass, weapon: WeaponKind) -> bool {
                     | WeaponKind::FistWeapon
                     | WeaponKind::Crossbow
                     | WeaponKind::Gun
-                    | WeaponKind::Thrown
             )
         }
 
@@ -31,7 +31,6 @@ pub(crate) fn can_equip_weapon(class: PlayerClass, weapon: WeaponKind) -> bool {
                     | WeaponKind::Staff
                     | WeaponKind::FistWeapon
                     | WeaponKind::Wand
-                    | WeaponKind::Thrown
             )
         }
 
@@ -47,7 +46,6 @@ pub(crate) fn can_equip_weapon(class: PlayerClass, weapon: WeaponKind) -> bool {
                     | WeaponKind::Bow
                     | WeaponKind::Crossbow
                     | WeaponKind::Gun
-                    | WeaponKind::Thrown
             )
         }
     }
@@ -75,12 +73,13 @@ pub(crate) fn can_equip_item(class: PlayerClass, slot: EquipmentSlot, item: &Equ
             }
 
             match slot {
-                // Melee weapons belong in a hand slot.
-                EquipmentSlot::MainHand | EquipmentSlot::OffHand => weapon.is_melee(),
+                EquipmentSlot::MainHand => true,
 
-                // Bow / Crossbow / Gun / Wand / Thrown all
-                // compete for the dedicated ranged slot.
-                EquipmentSlot::RangedWeapon => weapon.is_ranged(),
+                EquipmentSlot::OffHand => {
+                    // We will tighten this later with handedness and
+                    // dual-wield rules in the authoritative equip operation.
+                    true
+                }
 
                 _ => false,
             }

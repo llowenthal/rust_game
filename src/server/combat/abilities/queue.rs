@@ -1,11 +1,11 @@
 use bevy::prelude::*;
 
 use crate::{
-    plugins::{AbilityId, AbilityRecoveryPolicy, CombatActionPolicy, MeleeState, Player},
+    plugins::{AbilityId, AbilityRecoveryPolicy, AutoAttackState, CombatActionPolicy, Player},
     server::combat::{CombatActionState, CombatClock, CombatRecovery},
 };
 
-use super::attack::activate_attack;
+use super::attack::toggle_auto_attack;
 
 /// Most recent player combat intent waiting to execute.
 ///
@@ -21,7 +21,7 @@ pub(crate) struct QueuedAbility {
 }
 
 /// An offensive ability that has passed queue/recovery checks
-/// and is reserved for resolution during CombatPhase::Attacks.
+/// and is reserved for resolution during CombatPhase::Afvttacks.
 ///
 /// This keeps input/action scheduling separate from actual attack
 /// resolution and damage.
@@ -48,14 +48,14 @@ pub(crate) fn execute_queued_abilities(
         (
             &mut QueuedAbility,
             &mut PendingOffensiveAbility,
-            &mut MeleeState,
+            &mut AutoAttackState,
             &mut CombatRecovery,
             &mut CombatActionState,
         ),
         With<Player>,
     >,
 ) {
-    for (mut queued, mut pending_offensive, mut melee_state, recovery, mut action_state) in
+    for (mut queued, mut pending_offensive, mut auto_attack, recovery, mut action_state) in
         &mut players
     {
         let Some(ability) = queued.ability else {
@@ -116,12 +116,12 @@ pub(crate) fn execute_queued_abilities(
         let consumes_action = rules.action_policy == CombatActionPolicy::ConsumesAction;
 
         match ability {
-            AbilityId::Attack => {
-                activate_attack(&mut melee_state);
+            AbilityId::AutoAttack => {
+                toggle_auto_attack(&mut auto_attack);
 
                 info!(
-                    "SERVER ABILITY: executed Attack toggle on combat tick {}, armed={}",
-                    clock.tick, melee_state.armed,
+                    "SERVER ABILITY: executed Auto Attack toggle on combat tick {}, enabled={}",
+                    clock.tick, auto_attack.enabled,
                 );
             }
 
@@ -140,26 +140,10 @@ pub(crate) fn execute_queued_abilities(
                 );
             }
 
-            AbilityId::Throw => {
-                info!(
-                    "SERVER ABILITY: Throw executed on combat tick {} \
-             but Throw is not implemented yet",
-                    clock.tick,
-                );
-            }
-
             AbilityId::IceBolt => {
                 info!(
                     "SERVER ABILITY: IceBolt executed on combat tick {} \
              but IceBolt is not implemented yet",
-                    clock.tick,
-                );
-            }
-
-            AbilityId::FireBow => {
-                info!(
-                    "SERVER ABILITY: FireBow executed on combat tick {} \
-             but FireBow is not implemented yet",
                     clock.tick,
                 );
             }

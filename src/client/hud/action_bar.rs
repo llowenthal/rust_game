@@ -86,7 +86,7 @@ fn spawn_action_slot(bar: &mut ChildSpawnerCommands, slot_number: usize) {
         },
         ActionBarSlotAbility {
             ability: if slot_number == 1 {
-                Some(AbilityId::Attack)
+                Some(AbilityId::AutoAttack)
             } else {
                 None
             },

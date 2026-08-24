@@ -1,3 +1,4 @@
+//src/client/hud/spellbook/general.rs
 use bevy::window::PrimaryWindow;
 use bevy::{prelude::*, text::FontSize};
 

@@ -1,7 +1,8 @@
+//src/plugins/combat/equipment.rs
 use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
-use super::{ItemEffect, StatBonuses, WeaponStats};
+use super::{CombatStyle, ItemEffect, StatBonuses, WeaponStats};
 
 /// Every equipment slot available to a character.
 #[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -23,7 +24,6 @@ pub enum EquipmentSlot {
     Trinket1,
     Trinket2,
 
-    RangedWeapon,
     Ammo,
 
     MainHand,
@@ -31,7 +31,7 @@ pub enum EquipmentSlot {
 }
 
 impl EquipmentSlot {
-    pub const ALL: [EquipmentSlot; 18] = [
+    pub const ALL: [EquipmentSlot; 17] = [
         EquipmentSlot::Helmet,
         EquipmentSlot::Necklace,
         EquipmentSlot::Shoulders,
@@ -46,7 +46,6 @@ impl EquipmentSlot {
         EquipmentSlot::Ring2,
         EquipmentSlot::Trinket1,
         EquipmentSlot::Trinket2,
-        EquipmentSlot::RangedWeapon,
         EquipmentSlot::Ammo,
         EquipmentSlot::MainHand,
         EquipmentSlot::OffHand,
@@ -59,7 +58,6 @@ impl EquipmentSlot {
 /// categories now lets combat rules answer questions such as:
 ///
 /// - Can this character parry?
-/// - Can this character perform a thrown attack?
 /// - Is this a ranged weapon?
 #[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WeaponKind {
@@ -75,30 +73,34 @@ pub enum WeaponKind {
     Crossbow,
     Gun,
     Wand,
-
-    RangedWeapon,
-    Thrown,
 }
 
 impl WeaponKind {
-    pub fn is_melee(self) -> bool {
-        matches!(
-            self,
+    pub fn combat_style(self) -> CombatStyle {
+        match self {
             Self::Sword
-                | Self::Axe
-                | Self::Mace
-                | Self::Dagger
-                | Self::Staff
-                | Self::Polearm
-                | Self::FistWeapon
-        )
+            | Self::Axe
+            | Self::Mace
+            | Self::Dagger
+            | Self::Polearm
+            | Self::FistWeapon => CombatStyle::Melee,
+
+            Self::Bow | Self::Crossbow | Self::Gun => CombatStyle::Ranged,
+
+            Self::Wand | Self::Staff => CombatStyle::Magic,
+        }
+    }
+
+    pub fn is_melee(self) -> bool {
+        self.combat_style() == CombatStyle::Melee
     }
 
     pub fn is_ranged(self) -> bool {
-        matches!(
-            self,
-            Self::Bow | Self::Crossbow | Self::Gun | Self::Wand | Self::RangedWeapon | Self::Thrown
-        )
+        self.combat_style() == CombatStyle::Ranged
+    }
+
+    pub fn is_magic(self) -> bool {
+        self.combat_style() == CombatStyle::Magic
     }
 }
 
@@ -203,7 +205,6 @@ pub struct EquipmentState {
     pub trinket1: Option<EquippedItem>,
     pub trinket2: Option<EquippedItem>,
 
-    pub ranged_weapon: Option<EquippedItem>,
     pub ammo: Option<EquippedItem>,
 
     pub main_hand: Option<EquippedItem>,
@@ -230,7 +231,6 @@ impl EquipmentState {
             EquipmentSlot::Trinket1 => self.trinket1.as_ref(),
             EquipmentSlot::Trinket2 => self.trinket2.as_ref(),
 
-            EquipmentSlot::RangedWeapon => self.ranged_weapon.as_ref(),
             EquipmentSlot::Ammo => self.ammo.as_ref(),
 
             EquipmentSlot::MainHand => self.main_hand.as_ref(),
@@ -257,7 +257,6 @@ impl EquipmentState {
             EquipmentSlot::Trinket1 => &mut self.trinket1,
             EquipmentSlot::Trinket2 => &mut self.trinket2,
 
-            EquipmentSlot::RangedWeapon => &mut self.ranged_weapon,
             EquipmentSlot::Ammo => &mut self.ammo,
 
             EquipmentSlot::MainHand => &mut self.main_hand,
@@ -286,7 +285,6 @@ impl EquipmentState {
             EquipmentSlot::Trinket1 => &mut self.trinket1,
             EquipmentSlot::Trinket2 => &mut self.trinket2,
 
-            EquipmentSlot::RangedWeapon => &mut self.ranged_weapon,
             EquipmentSlot::Ammo => &mut self.ammo,
 
             EquipmentSlot::MainHand => &mut self.main_hand,
@@ -314,24 +312,9 @@ impl EquipmentState {
                 matches!(
                     item.kind,
                     EquipmentItemKind::Weapon(kind)
-                        if kind.is_melee()
+                        if kind.combat_style() == CombatStyle::Melee
                 )
             })
-    }
-
-    /// Throw requires a weapon in the dedicated Thrown slot.
-    pub fn has_ranged_weapon(&self) -> bool {
-        matches!(
-            self.ranged_weapon.as_ref().map(|item| item.kind),
-            Some(EquipmentItemKind::Weapon(kind)) if kind.is_ranged()
-        )
-    }
-
-    pub fn has_thrown_weapon(&self) -> bool {
-        matches!(
-            self.ranged_weapon.as_ref().map(|item| item.kind),
-            Some(EquipmentItemKind::Weapon(WeaponKind::Thrown))
-        )
     }
 
     pub fn has_ammo(&self) -> bool {

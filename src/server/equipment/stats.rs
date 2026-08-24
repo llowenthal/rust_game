@@ -114,16 +114,12 @@ pub(crate) fn recalculate_character_stats(
                  melee_damage={} \
                  ranged_damage={} \
                  magic_damage={} \
-                 stab_attack={} \
-                 slash_attack={} \
-                 crush_attack={} \
-                 magic_attack={} \
-                 ranged_attack={} \
-                 stab_defense={} \
-                 slash_defense={} \
-                 crush_defense={} \
-                 magic_defense={} \
-                 ranged_defense={} \
+                 melee_attack={}
+                ranged_attack={}
+                magic_attack={}
+                melee_defense={}
+                ranged_defense={}
+                magic_defense={}
                  mana_regen_per5={} \
                  health_regen_per5={}",
             character_stats.primary.strength,
@@ -137,16 +133,12 @@ pub(crate) fn recalculate_character_stats(
             character_stats.melee_damage,
             character_stats.ranged_damage,
             character_stats.magic_damage,
-            character_stats.attack.stab,
-            character_stats.attack.slash,
-            character_stats.attack.crush,
-            character_stats.attack.magic,
+            character_stats.attack.melee,
             character_stats.attack.ranged,
-            character_stats.defense.stab,
-            character_stats.defense.slash,
-            character_stats.defense.crush,
-            character_stats.defense.magic,
+            character_stats.attack.magic,
+            character_stats.defense.melee,
             character_stats.defense.ranged,
+            character_stats.defense.magic,
             character_stats.mana_regen_per5,
             character_stats.health_regen_per5,
         );

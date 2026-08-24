@@ -1,6 +1,5 @@
-use crate::plugins::MeleeState;
+use crate::plugins::AutoAttackState;
 
-/// Toggles the persistent Attack / auto-attack state.
-pub(crate) fn activate_attack(melee_state: &mut MeleeState) {
-    melee_state.toggle();
+pub(crate) fn toggle_auto_attack(auto_attack: &mut AutoAttackState) {
+    auto_attack.toggle();
 }

@@ -7,17 +7,23 @@ use world::WorldPlugin;
 
 mod combat;
 mod enemies;
+mod inventory;
 mod player;
 mod world;
 
 pub use combat::{
     AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityRecoveryPolicy, AbilityTab,
-    ActiveAbilityRules, AttackBonuses, BuffBonuses, CharacterStats, CombatActionPolicy, Combatant,
-    DefenseBonuses, EquipmentItemKind, EquipmentSlot, EquipmentState, EquippedItem, Health,
-    ItemEffect, ItemEffectId, ItemEffectStacking, ItemId, MELEE_RANGE, MeleeState, NaturalWeapon,
-    PhysicalDamageType, PrimaryStats, SecondaryStats, StatBonuses, TalentBonuses, TemporaryBonuses,
-    WeaponHandedness, WeaponKind, WeaponStats, apply_damage, apply_healing, is_in_back_arc,
-    is_in_front_combat_arc,
+    ActiveAbilityRules, AttackBonuses, AutoAttackState, BuffBonuses, CharacterStats,
+    CombatActionPolicy, CombatStyle, Combatant, DefenseBonuses, EquipmentItemKind, EquipmentSlot,
+    EquipmentState, EquippedItem, Health, ItemEffect, ItemEffectId, ItemEffectStacking, ItemId,
+    MELEE_RANGE, NaturalWeapon, PrimaryStats, SecondaryStats, StatBonuses, TalentBonuses,
+    TemporaryBonuses, WeaponHandedness, WeaponKind, WeaponStats, apply_damage, apply_healing,
+    is_in_back_arc, is_in_front_combat_arc,
+};
+
+pub use inventory::{
+    BAG_SLOT_COUNT, BASE_INVENTORY_SLOTS, BagStats, EquipBagResult, EquippedBag, InventoryItem,
+    InventoryItemKind, InventorySlotAddress, InventoryState,
 };
 
 pub use enemies::{Enemy, Goblin};

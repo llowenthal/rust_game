@@ -6,12 +6,12 @@ use lightyear::prelude::{
     input::native::ActionState, server::ClientOf,
 };
 
-use crate::server::equipment::EquipResult;
-
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, BuffBonuses, CharacterStats, Combatant, EquipmentState, Health,
-        MeleeState, Player, PlayerOwner, TalentBonuses, TemporaryBonuses,
+        AbilityId, AbilityLoadout, AttackBonuses, AutoAttackState, BuffBonuses, CharacterStats,
+        Combatant, EquipmentItemKind, EquipmentState, EquippedItem, Health, InventoryItem,
+        InventoryState, ItemId, Player, PlayerOwner, StatBonuses, TalentBonuses, TemporaryBonuses,
+        WeaponHandedness, WeaponKind, WeaponStats,
     },
     shared::{
         ActorProfile, CurrentTarget, NetworkPlayer, NetworkTransform, PlayerClass, PlayerInput,
@@ -74,18 +74,89 @@ pub(super) fn spawn_player_for_client(
 
     let equipment = EquipmentState::default();
 
+    let mut inventory = InventoryState::default();
+
+    inventory.gold = 125_500;
+
+    // Put a 4-slot bag item into the first backpack slot.
+    // It is not equipped yet.
+    inventory.backpack[0] = Some(InventoryItem::bag(4));
+
+    let training_bow = EquippedItem::new(
+        ItemId(3),
+        "Training Bow",
+        EquipmentItemKind::Weapon(WeaponKind::Bow),
+    )
+    .with_weapon_stats(WeaponStats {
+        minimum_damage: 9.0,
+        maximum_damage: 14.0,
+
+        // Four combat ticks:
+        // 2.4 / 0.6 = 4.
+        attack_speed_seconds: 2.4,
+
+        maximum_range: 30.0,
+
+        handedness: WeaponHandedness::TwoHanded,
+    })
+    .with_bonuses(StatBonuses {
+        attack: AttackBonuses {
+            ranged: 5.0,
+            ..default()
+        },
+
+        ranged_damage: 2.0,
+
+        ..default()
+    });
+
+    let bow_slot = inventory
+        .add_item(InventoryItem::equipment(training_bow))
+        .expect("starter inventory should have room for Training Bow");
+
+    info!(
+        "SERVER INVENTORY: added Training Bow to combined slot {}",
+        bow_slot,
+    );
+
+    let bag_result = inventory.equip_bag_from_backpack(0, 0);
+
+    info!(
+        "SERVER INVENTORY BAG TEST: result={:?}, \
+     total_capacity={}, \
+     occupied={}, \
+     free={}",
+        bag_result,
+        inventory.capacity(),
+        inventory.occupied_slots(),
+        inventory.free_slots(),
+    );
+
+    info!(
+        "SERVER INVENTORY: base_capacity={}, \
+     total_capacity={}, \
+     occupied={}, \
+     free={}, \
+     gold={}",
+        inventory.backpack.len(),
+        inventory.capacity(),
+        inventory.occupied_slots(),
+        inventory.free_slots(),
+        inventory.gold,
+    );
+
     commands.entity(player_entity).insert((
         AbilityLoadout::new([
-            AbilityId::Attack,
+            AbilityId::AutoAttack,
             AbilityId::Block,
             AbilityId::Dodge,
             AbilityId::Parry,
-            AbilityId::Throw,
             AbilityId::Taunt,
         ]),
         equipment,
+        inventory,
         CharacterStats::default(),
-        MeleeState::default(),
+        AutoAttackState::default(),
         CombatRecovery::default(),
         CombatActionState::default(),
         QueuedAbility::default(),

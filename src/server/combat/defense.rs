@@ -1,9 +1,9 @@
 use bevy::prelude::*;
-use rand::{Rng, random};
+use rand::Rng;
 
 use crate::plugins::{
-    AbilityId, AbilityLoadout, CharacterStats, EquipmentState, Health, PhysicalDamageType,
-    apply_damage, is_in_back_arc,
+    AbilityId, AbilityLoadout, CharacterStats, EquipmentState,
+    is_in_back_arc,
 };
 
 const BASE_ATTACK_ROLL: f32 = 100.0;
@@ -16,28 +16,19 @@ const MISS_THRESHOLD_RATIO: f32 = 0.50;
 
 pub(crate) fn resolve_physical_attack_outcome(
     kind: IncomingAttackKind,
-    damage_type: PhysicalDamageType,
-
     attacker_position: Vec3,
     attacker_stats: Option<&CharacterStats>,
-
     defender_transform: &Transform,
     defender_stats: Option<&CharacterStats>,
     defender_loadout: Option<&AbilityLoadout>,
     defender_equipment: Option<&EquipmentState>,
 ) -> AttackOutcome {
-    let roll = roll_physical_attack(kind, damage_type, attacker_stats, defender_stats);
+    let roll = roll_physical_attack(kind, attacker_stats, defender_stats);
 
     info!(
-        "PHYSICAL ROLL: kind={:?} damage_type={:?} \
-     attack={:.1}/{:.1} \
-     defense={:.1}/{:.1}",
-        kind,
-        damage_type,
-        roll.attack_roll,
-        roll.max_attack_roll,
-        roll.defense_roll,
-        roll.max_defense_roll,
+        "COMBAT ROLL: kind={:?} \
+     attack={:.1}/{:.1} defense={:.1}/{:.1}",
+        kind, roll.attack_roll, roll.max_attack_roll, roll.defense_roll, roll.max_defense_roll,
     );
     // ---------------------------------------------
     // Attacker wins opposed roll
@@ -48,20 +39,12 @@ pub(crate) fn resolve_physical_attack_outcome(
         return AttackOutcome::Hit;
     }
 
-    if roll.attack_roll > roll.defense_roll {
-        return AttackOutcome::Hit;
-    }
-
     // ---------------------------------------------
     // Attacker loses badly
     // ---------------------------------------------
 
     if physical_roll_is_miss(&roll) {
         info!("PHYSICAL RESULT: MISS");
-        return AttackOutcome::Missed;
-    }
-
-    if physical_roll_is_miss(&roll) {
         return AttackOutcome::Missed;
     }
 
@@ -78,10 +61,6 @@ pub(crate) fn resolve_physical_attack_outcome(
 
     if attacker_is_behind {
         info!("PHYSICAL RESULT: REAR HIT");
-        return AttackOutcome::Hit;
-    }
-
-    if attacker_is_behind {
         return AttackOutcome::Hit;
     }
 
@@ -110,7 +89,7 @@ pub(crate) fn physical_roll_is_miss(roll: &PhysicalAttackRoll) -> bool {
 /// Broad attack categories used by defensive combat resolution.
 ///
 /// This lets the same defensive pipeline work for melee, bows,
-/// thrown weapons, spells, and future abilities.
+/// spells, and future abilities.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum IncomingAttackKind {
     Melee,
@@ -128,37 +107,26 @@ pub(crate) enum AttackOutcome {
     Blocked,
 }
 
-fn physical_attack_rating(
-    stats: Option<&CharacterStats>,
-    kind: IncomingAttackKind,
-    damage_type: PhysicalDamageType,
-) -> f32 {
+fn physical_attack_rating(stats: Option<&CharacterStats>, kind: IncomingAttackKind) -> f32 {
     let Some(stats) = stats else {
         return 0.0;
     };
 
     match kind {
-        IncomingAttackKind::Melee => match damage_type {
-            PhysicalDamageType::Stab => stats.attack.stab,
-            PhysicalDamageType::Slash => stats.attack.slash,
-            PhysicalDamageType::Crush => stats.attack.crush,
-        },
-
+        IncomingAttackKind::Melee => stats.attack.melee,
         IncomingAttackKind::Ranged => stats.attack.ranged,
-
         IncomingAttackKind::Spell => stats.attack.magic,
     }
 }
 
 pub(crate) fn roll_physical_attack(
     kind: IncomingAttackKind,
-    damage_type: PhysicalDamageType,
     attacker_stats: Option<&CharacterStats>,
     defender_stats: Option<&CharacterStats>,
 ) -> PhysicalAttackRoll {
-    let attack_rating = physical_attack_rating(attacker_stats, kind, damage_type);
+    let attack_rating = physical_attack_rating(attacker_stats, kind);
 
-    let defense_rating = physical_defense_rating(defender_stats, kind, damage_type);
+    let defense_rating = physical_defense_rating(defender_stats, kind);
 
     let max_attack_roll = (BASE_ATTACK_ROLL + attack_rating).max(1.0);
 
@@ -178,24 +146,14 @@ pub(crate) fn roll_physical_attack(
     }
 }
 
-fn physical_defense_rating(
-    stats: Option<&CharacterStats>,
-    kind: IncomingAttackKind,
-    damage_type: PhysicalDamageType,
-) -> f32 {
+fn physical_defense_rating(stats: Option<&CharacterStats>, kind: IncomingAttackKind) -> f32 {
     let Some(stats) = stats else {
         return 0.0;
     };
 
     match kind {
-        IncomingAttackKind::Melee => match damage_type {
-            PhysicalDamageType::Stab => stats.defense.stab,
-            PhysicalDamageType::Slash => stats.defense.slash,
-            PhysicalDamageType::Crush => stats.defense.crush,
-        },
-
+        IncomingAttackKind::Melee => stats.defense.melee,
         IncomingAttackKind::Ranged => stats.defense.ranged,
-
         IncomingAttackKind::Spell => stats.defense.magic,
     }
 }

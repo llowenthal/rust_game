@@ -12,24 +12,24 @@ pub struct PrimaryStats {
     pub vitality: f32,
 }
 
-/// Offensive attack ratings.
+/// Offensive accuracy ratings.
+///
+/// These ratings are used by the opposed attack-vs-defense roll.
 #[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, Default, PartialEq)]
 pub struct AttackBonuses {
-    pub stab: f32,
-    pub slash: f32,
-    pub crush: f32,
-    pub magic: f32,
+    pub melee: f32,
     pub ranged: f32,
+    pub magic: f32,
 }
 
-/// Defensive combat ratings.
+/// Defensive accuracy ratings.
+///
+/// Each combat style is opposed by its matching defense rating.
 #[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, Default, PartialEq)]
 pub struct DefenseBonuses {
-    pub stab: f32,
-    pub slash: f32,
-    pub crush: f32,
-    pub magic: f32,
+    pub melee: f32,
     pub ranged: f32,
+    pub magic: f32,
 }
 
 /// Secondary combat modifiers.
@@ -76,10 +76,14 @@ pub struct StatBonuses {
     pub armor: f32,
     pub block: f32,
 
-    /// Flat physical damage added to melee attacks.
+    /// Multiplicative melee-damage modifier.
+    ///
+    /// 0.05 = +5% melee damage.
     pub melee_damage: f32,
 
-    /// Flat physical damage added to ranged attacks.
+    /// Multiplicative ranged-damage modifier.
+    ///
+    /// 0.05 = +5% ranged damage.
     pub ranged_damage: f32,
 
     /// Multiplicative magic-damage modifier.
@@ -111,17 +115,13 @@ impl StatBonuses {
         self.ranged_damage += other.ranged_damage;
         self.magic_damage += other.magic_damage;
 
-        self.attack.stab += other.attack.stab;
-        self.attack.slash += other.attack.slash;
-        self.attack.crush += other.attack.crush;
-        self.attack.magic += other.attack.magic;
+        self.attack.melee += other.attack.melee;
         self.attack.ranged += other.attack.ranged;
+        self.attack.magic += other.attack.magic;
 
-        self.defense.stab += other.defense.stab;
-        self.defense.slash += other.defense.slash;
-        self.defense.crush += other.defense.crush;
-        self.defense.magic += other.defense.magic;
+        self.defense.melee += other.defense.melee;
         self.defense.ranged += other.defense.ranged;
+        self.defense.magic += other.defense.magic;
 
         self.secondary.critical_strike += other.secondary.critical_strike;
 

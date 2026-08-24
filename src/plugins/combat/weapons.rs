@@ -2,13 +2,6 @@ use bevy::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum PhysicalDamageType {
-    Stab,
-    Slash,
-    Crush,
-}
-
-#[derive(Serialize, Deserialize, Reflect, Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum WeaponHandedness {
     OneHanded,
     TwoHanded,
@@ -33,7 +26,7 @@ pub struct WeaponStats {
 
     pub attack_speed_seconds: f32,
 
-    pub physical_damage_type: PhysicalDamageType,
+    pub maximum_range: f32,
 
     pub handedness: WeaponHandedness,
 }
@@ -50,8 +43,14 @@ pub struct WeaponStats {
 pub struct NaturalWeapon {
     pub minimum_damage: f32,
     pub maximum_damage: f32,
-
     pub attack_speed_seconds: f32,
 
-    pub physical_damage_type: PhysicalDamageType,
+    pub style: CombatStyle,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CombatStyle {
+    Melee,
+    Ranged,
+    Magic,
 }

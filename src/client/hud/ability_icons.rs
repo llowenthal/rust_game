@@ -9,7 +9,7 @@ pub(crate) fn ability_icon_path(
     equipment: Option<&EquipmentState>,
 ) -> Option<&'static str> {
     match ability {
-        AbilityId::Attack => melee_attack_icon_path(equipment),
+        AbilityId::AutoAttack => melee_attack_icon_path(equipment),
 
         _ => None,
     }

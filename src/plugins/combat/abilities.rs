@@ -52,16 +52,28 @@ pub enum AbilityKind {
 /// and later by the client spellbook/action bar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Reflect)]
 pub enum AbilityId {
-    Attack,
-    Block,
-    Dodge,
-    Parry,
-    Throw,
+    /// Persistent auto-attack.
+    ///
+    /// The equipped main-hand weapon determines whether the
+    /// attack uses melee, ranged, or magic combat rules.
+    AutoAttack,
 
+    /// Passive chance/capability to block.
+    Block,
+
+    /// Passive chance/capability to dodge.
+    Dodge,
+
+    /// Passive chance/capability to parry.
+    Parry,
+
+    /// Utility ability.
     Taunt,
 
-    FireBow,
+    /// Healing spell.
     Heal,
+
+    /// Offensive spell.
     IceBolt,
 }
 
@@ -81,14 +93,14 @@ pub struct AbilityDefinition {
 impl AbilityId {
     pub fn definition(self) -> AbilityDefinition {
         match self {
-            AbilityId::Attack => AbilityDefinition {
+            AbilityId::AutoAttack => AbilityDefinition {
                 id: self,
                 tab: AbilityTab::General,
                 kind: AbilityKind::Active,
 
-                name: "Attack",
-                subtext: "Attack every 2.4 seconds",
-                description: "Automatically attacks the selected target while in melee range.",
+                name: "Auto Attack",
+                subtext: "",
+                description: "Automatically attacks the selected target using the equipped main-hand weapon.",
 
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
@@ -163,34 +175,6 @@ impl AbilityId {
                 }),
             },
 
-            AbilityId::Throw => AbilityDefinition {
-                id: self,
-                tab: AbilityTab::General,
-                kind: AbilityKind::Active,
-                name: "Throw",
-                subtext: "8-30 yd range\nAttack speed 2.4 sec cooldown",
-                description: "Fire held thrown weapon at the target.",
-
-                active_rules: Some(ActiveAbilityRules {
-                    recovery_policy: AbilityRecoveryPolicy::Offensive,
-                    action_policy: CombatActionPolicy::ConsumesAction,
-                }),
-            },
-
-            AbilityId::FireBow => AbilityDefinition {
-                id: self,
-                tab: AbilityTab::General,
-                kind: AbilityKind::Active,
-                name: "Fire Bow",
-                subtext: "",
-                description: "",
-
-                active_rules: Some(ActiveAbilityRules {
-                    recovery_policy: AbilityRecoveryPolicy::Offensive,
-                    action_policy: CombatActionPolicy::ConsumesAction,
-                }),
-            },
-
             AbilityId::IceBolt => AbilityDefinition {
                 id: self,
                 tab: AbilityTab::General,
@@ -219,14 +203,13 @@ impl AbilityId {
 pub const MELEE_RANGE: f32 = 2.5;
 
 #[derive(Component, Debug, Default)]
-pub struct MeleeState {
-    /// Persistent auto-attack intent.
-    pub armed: bool,
+pub struct AutoAttackState {
+    pub enabled: bool,
 }
 
-impl MeleeState {
+impl AutoAttackState {
     pub fn toggle(&mut self) {
-        self.armed = !self.armed;
+        self.enabled = !self.enabled;
     }
 }
 

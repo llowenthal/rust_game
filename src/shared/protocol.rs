@@ -7,7 +7,10 @@ use lightyear::prelude::*;
 
 use serde::{Deserialize, Serialize};
 
-use crate::plugins::{AbilityId, AbilityLoadout, CharacterStats, EquipmentState, Health};
+use crate::plugins::{
+    AbilityId, AbilityLoadout, CharacterStats, EquipmentSlot, EquipmentState, Health,
+    InventoryState,
+};
 
 // ---------------------------------------------------------
 // Actor profile
@@ -95,10 +98,29 @@ pub struct PlayerProfileRequest {
     pub class: PlayerClass,
 }
 
+/// Requests that the authoritative server equip an item from
+/// one of the player's combined inventory slots.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Reflect)]
+pub struct EquipInventoryItemRequest {
+    /// Combined inventory index:
+    ///
+    /// 0..19 = base backpack
+    /// remaining slots = equipped bags in bag-slot order
+    pub inventory_index: usize,
+
+    /// Equipment slot the player wants the item placed into.
+    pub destination: EquipmentSlot,
+}
+
 /// Reliable channel for profile registration.
 ///
 /// Profile registration is infrequent and must arrive reliably.
 pub struct PlayerProfileChannel;
+
+/// Reliable channel for inventory/equipment requests.
+///
+/// These actions are infrequent and must arrive reliably.
+pub struct InventoryChannel;
 
 // ---------------------------------------------------------
 // Player input
@@ -235,6 +257,8 @@ impl Plugin for ProtocolPlugin {
 
         app.component::<EquipmentState>().replicate();
 
+        app.component::<InventoryState>().replicate();
+
         app.component::<NetworkTransform>().replicate();
 
         // -----------------------------------------------------
@@ -267,6 +291,22 @@ impl Plugin for ProtocolPlugin {
         .add_direction(NetworkDirection::ClientToServer);
 
         app.register_message::<PlayerProfileRequest>()
+            .add_direction(NetworkDirection::ClientToServer);
+
+        // -----------------------------------------------------
+        // Inventory / equipment requests
+        // -----------------------------------------------------
+
+        app.add_channel::<InventoryChannel>(ChannelSettings {
+            mode: ChannelMode::OrderedReliable(ReliableSettings::default()),
+
+            send_frequency: Duration::default(),
+
+            ..default()
+        })
+        .add_direction(NetworkDirection::ClientToServer);
+
+        app.register_message::<EquipInventoryItemRequest>()
             .add_direction(NetworkDirection::ClientToServer);
     }
 }

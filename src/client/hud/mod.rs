@@ -1,6 +1,7 @@
 mod ability_drag;
 mod ability_icons;
 mod components;
+mod inventory;
 mod player_frame;
 mod spellbook;
 mod target_frame;
@@ -26,11 +27,18 @@ use player_frame::{spawn_player_frame, target_self_from_health_frame, update_pla
 
 use target_frame::{spawn_target_frame, update_target_frame};
 
+use inventory::{
+    InventoryUiState, right_click_inventory_item, toggle_inventory, update_inventory_contents,
+    update_inventory_window,
+};
+
 pub struct HudPlugin;
 
 impl Plugin for HudPlugin {
     fn build(&self, app: &mut App) {
         app.add_plugins(SpellbookPlugin);
+
+        app.init_resource::<InventoryUiState>();
 
         app.add_systems(OnEnter(GameState::Playing), spawn_hud)
             .add_systems(
@@ -49,6 +57,17 @@ impl Plugin for HudPlugin {
                     .run_if(in_state(GameState::Playing)),
             )
             .add_systems(OnExit(GameState::Playing), despawn_hud);
+
+        app.add_systems(
+            Update,
+            (
+                toggle_inventory,
+                update_inventory_window,
+                update_inventory_contents,
+                right_click_inventory_item,
+            )
+                .chain(),
+        );
 
         app.init_resource::<AbilityDragState>();
     }
