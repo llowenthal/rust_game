@@ -5,7 +5,10 @@ use bevy::{prelude::*, text::FontSize};
 use crate::{
     client::camera::LocalPlayer,
     plugins::{AbilityId, AbilityKind, AbilityLoadout, AbilityTab, CharacterStats, EquipmentState},
+    shared::PlayerProfile,
 };
+
+use super::components::SpellbookTab;
 
 use crate::client::hud::ability_drag::DraggableAbility;
 
@@ -23,9 +26,10 @@ const PASSIVE_ICON_BG: Color = Color::srgb(0.10, 0.095, 0.085);
 
 const PASSIVE_ICON_BORDER: Color = Color::srgb(0.38, 0.34, 0.28);
 
-/// Root container for the General spellbook page.
 #[derive(Component)]
-pub(super) struct GeneralSpellbookPage;
+pub(super) struct SpellbookPage {
+    pub tab: SpellbookTab,
+}
 
 #[derive(Component)]
 pub(super) struct SpellbookAbilityEntry {
@@ -46,20 +50,24 @@ pub(super) struct SpellbookTooltipBody;
 /// These entities are rebuilt whenever the authoritative
 /// AbilityLoadout changes.
 #[derive(Component)]
-pub(super) struct GeneralAbilityEntry;
+pub(super) struct SpellbookAbilityRow;
 
-/// Creates the empty General page.
+/// Creates an empty spellbook page.
 ///
-/// The actual ability entries are populated later from the
-/// replicated AbilityLoadout belonging to LocalPlayer.
-pub(super) fn spawn_general_page(parent: &mut ChildSpawnerCommands) {
+/// The actual abilities are populated later from the authoritative
+/// AbilityLoadout belonging to LocalPlayer.
+pub(super) fn spawn_ability_page(parent: &mut ChildSpawnerCommands, tab: SpellbookTab) {
     parent.spawn((
-        GeneralSpellbookPage,
+        SpellbookPage { tab },
         Node {
             width: percent(100),
             height: percent(100),
 
-            display: Display::Grid,
+            display: if tab == SpellbookTab::General {
+                Display::Grid
+            } else {
+                Display::None
+            },
 
             grid_template_columns: vec![GridTrack::flex(1.0), GridTrack::flex(1.0)],
 
@@ -73,62 +81,57 @@ pub(super) fn spawn_general_page(parent: &mut ChildSpawnerCommands) {
     ));
 }
 
-/// Rebuilds the General page from the authoritative
-/// replicated AbilityLoadout.
+/// Rebuilds all spellbook pages from the authoritative replicated
+/// AbilityLoadout.
 ///
-/// The client does not decide which abilities the player knows.
-/// It only displays the list replicated by the server.
-pub(super) fn update_general_page(
+/// General abilities appear on the General page.
+///
+/// The Class Abilities page dynamically displays the ability category
+/// belonging to the player's current class.
+pub(super) fn update_ability_pages(
     mut commands: Commands,
 
     local_player: Query<
         (
             &AbilityLoadout,
+            &PlayerProfile,
             Option<&CharacterStats>,
             Option<&EquipmentState>,
         ),
         With<LocalPlayer>,
     >,
+
     asset_server: Res<AssetServer>,
-    page_query: Query<Entity, With<GeneralSpellbookPage>>,
 
-    existing_entries: Query<Entity, With<GeneralAbilityEntry>>,
+    page_query: Query<(Entity, &SpellbookPage)>,
 
-    // Cache what we last rendered.
-    //
-    // Including the page Entity means reconnecting / recreating
-    // the HUD will correctly rebuild the spellbook even if the
-    // player's loadout happens to be identical.
+    existing_entries: Query<Entity, With<SpellbookAbilityRow>>,
+
+    // Cache what we last rendered so the spellbook is only rebuilt
+    // when relevant replicated data changes.
     mut last_rendered: Local<
         Option<(
-            Entity,
             Vec<AbilityId>,
+            AbilityTab,
             Option<CharacterStats>,
             Option<EquipmentState>,
         )>,
     >,
 ) {
-    let Ok((loadout, character_stats, equipment)) = local_player.single() else {
-        return;
-    };
-
-    let Ok(page_entity) = page_query.single() else {
+    let Ok((loadout, player_profile, character_stats, equipment)) = local_player.single() else {
         return;
     };
 
     let current_abilities = loadout.abilities.clone();
-
+    let current_class_tab = player_profile.class.ability_tab();
     let current_stats = character_stats.copied();
-
     let current_equipment = equipment.cloned();
 
-    // Do nothing if the authoritative data and page are
-    // identical to what is already displayed.
-    if let Some((previous_page, previous_abilities, previous_stats, previous_equipment)) =
+    if let Some((previous_abilities, previous_class_tab, previous_stats, previous_equipment)) =
         last_rendered.as_ref()
     {
-        if *previous_page == page_entity
-            && *previous_abilities == current_abilities
+        if *previous_abilities == current_abilities
+            && *previous_class_tab == current_class_tab
             && *previous_stats == current_stats
             && *previous_equipment == current_equipment
         {
@@ -136,20 +139,32 @@ pub(super) fn update_general_page(
         }
     }
 
-    // Remove the old presentation entries.
+    // Remove the old presentation entries from every page.
     for entity in &existing_entries {
         commands.entity(entity).despawn();
     }
 
-    commands.entity(page_entity).with_children(|page| {
-        for ability in loadout.abilities_in_tab(AbilityTab::General) {
-            spawn_ability_entry(page, ability, character_stats, equipment, &asset_server);
-        }
-    });
+    // Populate each page according to its UI role.
+    for (page_entity, spellbook_page) in &page_query {
+        let ability_tab = match spellbook_page.tab {
+            SpellbookTab::General => AbilityTab::General,
+
+            SpellbookTab::ClassAbilities => player_profile.class.ability_tab(),
+
+            // Reserved UI tabs currently have no abilities.
+            _ => continue,
+        };
+
+        commands.entity(page_entity).with_children(|page| {
+            for ability in loadout.abilities_in_tab(ability_tab) {
+                spawn_ability_entry(page, ability, character_stats, equipment, &asset_server);
+            }
+        });
+    }
 
     *last_rendered = Some((
-        page_entity,
         current_abilities,
+        current_class_tab,
         current_stats,
         current_equipment,
     ));
@@ -180,7 +195,7 @@ fn spawn_ability_entry(
     // so hovering or dragging the text does nothing.
     parent
         .spawn((
-            GeneralAbilityEntry,
+            SpellbookAbilityRow,
             Node {
                 min_height: px(64),
 

@@ -145,13 +145,8 @@ pub(crate) fn recalculate_character_stats(
     }
 }
 
-fn class_base_stats(class: PlayerClass) -> StatBonuses {
-    match class {
-        // Keep class numerical baselines at zero for now.
-        //
-        // This game is intentionally gear-driven. Classes currently
-        // define abilities and equipment permissions rather than
-        // providing substantial inherent stats.
-        PlayerClass::Tank | PlayerClass::Healer | PlayerClass::Dps => StatBonuses::default(),
-    }
+fn class_base_stats(_class: PlayerClass) -> StatBonuses {
+    // Classes currently define abilities and equipment permissions.
+    // Numerical baselines remain gear-driven.
+    StatBonuses::default()
 }

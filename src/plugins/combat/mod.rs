@@ -5,11 +5,14 @@ mod character_stats;
 mod components;
 mod equipment;
 mod facing;
+mod faith;
 mod item_effects;
 mod item_stats;
 mod stat_sources;
 mod systems;
 mod weapons;
+
+pub use faith::{DEFAULT_MAXIMUM_FAITH, Faith};
 
 pub use stat_sources::{BuffBonuses, TalentBonuses, TemporaryBonuses};
 
@@ -17,8 +20,7 @@ pub use character_stats::CharacterStats;
 
 pub use abilities::{
     AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityRecoveryPolicy, AbilityTab,
-    ActiveAbilityRules, AutoAttackState, CombatActionPolicy,
-    MELEE_RANGE,
+    ActiveAbilityRules, AutoAttackState, CombatActionPolicy, MELEE_RANGE,
 };
 
 pub use equipment::{

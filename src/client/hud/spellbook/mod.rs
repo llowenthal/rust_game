@@ -6,9 +6,9 @@ use bevy::prelude::*;
 
 use crate::states::GameState;
 
-use components::{SpellbookCloseButton, SpellbookState, SpellbookWindow};
+use components::{SpellbookCloseButton, SpellbookState, SpellbookTabButton, SpellbookWindow};
 
-use general::{spawn_ability_tooltip, update_ability_tooltip, update_general_page};
+use general::{SpellbookPage, spawn_ability_tooltip, update_ability_pages, update_ability_tooltip};
 
 pub(super) struct SpellbookPlugin;
 
@@ -23,7 +23,8 @@ impl Plugin for SpellbookPlugin {
             (
                 toggle_spellbook,
                 close_spellbook,
-                update_general_page,
+                switch_spellbook_tab,
+                update_ability_pages,
                 update_ability_tooltip,
             )
                 .run_if(in_state(GameState::Playing)),
@@ -76,6 +77,33 @@ fn close_spellbook(
         node.display = Display::None;
     }
 }
+
+/// Switches between the General and Class Abilities pages.
+///
+/// SpellbookTab is purely a UI concept. The ClassAbilities page
+/// determines which actual class ability category to show elsewhere.
+fn switch_spellbook_tab(
+    mut interactions: Query<(&Interaction, &SpellbookTabButton), Changed<Interaction>>,
+    mut state: ResMut<SpellbookState>,
+    mut pages: Query<(&SpellbookPage, &mut Node)>,
+) {
+    for (interaction, button) in &mut interactions {
+        if *interaction != Interaction::Pressed {
+            continue;
+        }
+
+        state.selected_tab = button.tab;
+
+        for (page, mut node) in &mut pages {
+            node.display = if page.tab == button.tab {
+                Display::Grid
+            } else {
+                Display::None
+            };
+        }
+    }
+}
+
 fn spawn_spellbook_ui(mut commands: Commands) {
     window::spawn_spellbook(&mut commands);
 

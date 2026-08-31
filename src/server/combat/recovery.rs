@@ -24,7 +24,7 @@ impl CombatRecovery {
 ///
 /// This prevents things such as:
 ///
-/// Taunt + melee swing on the same tick.
+/// Challenge + melee swing on the same tick.
 #[derive(Component, Debug, Default)]
 pub(crate) struct CombatActionState {
     pub consumed_tick: Option<u64>,

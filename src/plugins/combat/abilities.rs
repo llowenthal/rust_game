@@ -11,6 +11,12 @@ pub const FRONT_COMBAT_ARC_DEGREES: f32 = 240.0;
 /// Total angle considered directly behind an actor.
 pub const BACK_COMBAT_ARC_DEGREES: f32 = 120.0;
 
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FaithRules {
+    pub cost: u8,
+    pub generation: u8,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AbilityRecoveryPolicy {
     Offensive,
@@ -31,11 +37,18 @@ pub struct ActiveAbilityRules {
 
 /// Identifies a spellbook tab.
 ///
-/// The system is intentionally capable of supporting eight tabs.
-/// Only General exists right now.
+/// General contains abilities that are not tied to a specific class.
+/// Class-specific abilities live in that class's spellbook tab.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, Reflect)]
 pub enum AbilityTab {
     General,
+    Templar,
+    Theurgist,
+    Cleric,
+    Inquisitor,
+    Prophet,
+    Exorcist,
+    Pilgrim,
 }
 
 /// Distinguishes abilities that can be activated from passive
@@ -58,6 +71,12 @@ pub enum AbilityId {
     /// attack uses melee, ranged, or magic combat rules.
     AutoAttack,
 
+    /// Templar melee Faith generator.
+    RighteousStrike,
+
+    /// Templar melee Faith spender.
+    Smite,
+
     /// Passive chance/capability to block.
     Block,
 
@@ -68,7 +87,7 @@ pub enum AbilityId {
     Parry,
 
     /// Utility ability.
-    Taunt,
+    Challenge,
 
     /// Healing spell.
     Heal,
@@ -88,6 +107,10 @@ pub struct AbilityDefinition {
 
     /// Execution rules exist only for active abilities.
     pub active_rules: Option<ActiveAbilityRules>,
+
+    /// Faith generated or spent when this ability successfully
+    /// reaches its resource-triggering execution point.
+    pub faith: FaithRules,
 }
 
 impl AbilityId {
@@ -107,14 +130,55 @@ impl AbilityId {
 
                     action_policy: CombatActionPolicy::DoesNotConsumeAction,
                 }),
+                faith: FaithRules::default(),
             },
 
-            AbilityId::Taunt => AbilityDefinition {
+            AbilityId::RighteousStrike => AbilityDefinition {
                 id: self,
-                tab: AbilityTab::General,
+                tab: AbilityTab::Templar,
                 kind: AbilityKind::Active,
 
-                name: "Taunt",
+                name: "Righteous Strike",
+                subtext: "Faith Generator",
+                description: "Strike the target with your melee weapon and generate 1 Faith.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::Offensive,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
+
+                faith: FaithRules {
+                    cost: 0,
+                    generation: 1,
+                },
+            },
+
+            AbilityId::Smite => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::Templar,
+                kind: AbilityKind::Active,
+
+                name: "Smite",
+                subtext: "Costs 3 Faith",
+                description: "Smite the target with a powerful melee attack.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::Offensive,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                }),
+
+                faith: FaithRules {
+                    cost: 3,
+                    generation: 0,
+                },
+            },
+
+            AbilityId::Challenge => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::Templar,
+                kind: AbilityKind::Active,
+
+                name: "Challenge",
                 subtext: "Utility",
                 description: "Forces the selected enemy to focus on you.",
 
@@ -123,6 +187,7 @@ impl AbilityId {
 
                     action_policy: CombatActionPolicy::ConsumesAction,
                 }),
+                faith: FaithRules::default(),
             },
 
             AbilityId::Block => AbilityDefinition {
@@ -135,6 +200,7 @@ impl AbilityId {
                 description: "Allows the character to block eligible physical attacks.",
 
                 active_rules: None,
+                faith: FaithRules::default(),
             },
 
             AbilityId::Dodge => AbilityDefinition {
@@ -147,6 +213,7 @@ impl AbilityId {
                 description: "Allows the character to dodge eligible attacks.",
 
                 active_rules: None,
+                faith: FaithRules::default(),
             },
 
             AbilityId::Parry => AbilityDefinition {
@@ -159,6 +226,7 @@ impl AbilityId {
                 description: "Allows the character to parry eligible melee attacks.",
 
                 active_rules: None,
+                faith: FaithRules::default(),
             },
 
             AbilityId::Heal => AbilityDefinition {
@@ -173,6 +241,7 @@ impl AbilityId {
                     recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
                     action_policy: CombatActionPolicy::ConsumesAction,
                 }),
+                faith: FaithRules::default(),
             },
 
             AbilityId::IceBolt => AbilityDefinition {
@@ -187,6 +256,7 @@ impl AbilityId {
                     recovery_policy: AbilityRecoveryPolicy::Offensive,
                     action_policy: CombatActionPolicy::ConsumesAction,
                 }),
+                faith: FaithRules::default(),
             },
         }
     }

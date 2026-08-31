@@ -1,3 +1,4 @@
+//src/plugins/enemies/components.rs
 use bevy::prelude::*;
 
 /// Marks a gameplay entity as an enemy.

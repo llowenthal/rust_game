@@ -1,7 +1,10 @@
+//src/server/combat/abilities/queue.rs
 use bevy::prelude::*;
 
 use crate::{
-    plugins::{AbilityId, AbilityRecoveryPolicy, AutoAttackState, CombatActionPolicy, Player},
+    plugins::{
+        AbilityId, AbilityRecoveryPolicy, AutoAttackState, CombatActionPolicy, Faith, Player,
+    },
     server::combat::{CombatActionState, CombatClock, CombatRecovery},
 };
 
@@ -37,7 +40,7 @@ pub(crate) struct PendingOffensiveAbility {
 /// Important rules:
 /// - Attack only toggles auto-attack intent and does NOT consume
 ///   the actor's combat action for this tick.
-/// - Future abilities such as Taunt may consume the combat action,
+/// - Future abilities such as Challenge may consume the combat action,
 ///   preventing an auto-attack on the same tick.
 /// - Utility abilities may bypass offensive recovery but can still
 ///   consume the current tick's action.
@@ -49,13 +52,14 @@ pub(crate) fn execute_queued_abilities(
             &mut QueuedAbility,
             &mut PendingOffensiveAbility,
             &mut AutoAttackState,
+            &Faith,
             &mut CombatRecovery,
             &mut CombatActionState,
         ),
         With<Player>,
     >,
 ) {
-    for (mut queued, mut pending_offensive, mut auto_attack, recovery, mut action_state) in
+    for (mut queued, mut pending_offensive, mut auto_attack, faith, recovery, mut action_state) in
         &mut players
     {
         let Some(ability) = queued.ability else {
@@ -82,6 +86,17 @@ pub(crate) fn execute_queued_abilities(
             continue;
         };
 
+        if definition.faith.cost > 0 && !faith.can_spend(definition.faith.cost) {
+            warn!(
+                "SERVER ABILITY: {:?} requires {} Faith but player has {}/{}",
+                ability, definition.faith.cost, faith.current, faith.maximum,
+            );
+
+            queued.ability = None;
+
+            continue;
+        }
+
         if rules.recovery_policy == AbilityRecoveryPolicy::Offensive
             && !recovery.offensive_ready(clock.tick)
         {
@@ -98,10 +113,6 @@ pub(crate) fn execute_queued_abilities(
         // CombatPhase::Attacks instead.
         if rules.recovery_policy == AbilityRecoveryPolicy::Offensive {
             pending_offensive.ability = Some(ability);
-
-            if rules.action_policy == CombatActionPolicy::ConsumesAction {
-                action_state.consume(clock.tick);
-            }
 
             queued.ability = None;
 
@@ -125,9 +136,9 @@ pub(crate) fn execute_queued_abilities(
                 );
             }
 
-            AbilityId::Taunt => {
+            AbilityId::Challenge => {
                 info!(
-                    "SERVER ABILITY: Taunt executed on combat tick {}",
+                    "SERVER ABILITY: Challenge executed on combat tick {}",
                     clock.tick,
                 );
             }
@@ -140,14 +151,9 @@ pub(crate) fn execute_queued_abilities(
                 );
             }
 
-            AbilityId::IceBolt => {
-                info!(
-                    "SERVER ABILITY: IceBolt executed on combat tick {} \
-             but IceBolt is not implemented yet",
-                    clock.tick,
-                );
+            AbilityId::RighteousStrike | AbilityId::Smite | AbilityId::IceBolt => {
+                unreachable!("offensive abilities were already released to attack resolution");
             }
-
             AbilityId::Block | AbilityId::Dodge | AbilityId::Parry => {
                 unreachable!("passive abilities were already rejected above");
             }

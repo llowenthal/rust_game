@@ -9,7 +9,7 @@ use lightyear::prelude::{
 use crate::{
     plugins::{
         AbilityId, AbilityLoadout, AttackBonuses, AutoAttackState, BuffBonuses, CharacterStats,
-        Combatant, EquipmentItemKind, EquipmentState, EquippedItem, Health, InventoryItem,
+        Combatant, EquipmentItemKind, EquipmentState, EquippedItem, Faith, Health, InventoryItem,
         InventoryState, ItemId, Player, PlayerOwner, StatBonuses, TalentBonuses, TemporaryBonuses,
         WeaponHandedness, WeaponKind, WeaponStats,
     },
@@ -61,10 +61,11 @@ pub(super) fn spawn_player_for_client(
                 display_name: format!("Player {}", targetable_id.0,),
             },
             PlayerProfile {
-                class: PlayerClass::Dps,
+                class: PlayerClass::Templar,
             },
             targetable_id,
             CurrentTarget::default(),
+            Faith::default(),
             Health::new(100.0),
             initial_transform,
             GlobalTransform::default(),
@@ -148,10 +149,12 @@ pub(super) fn spawn_player_for_client(
     commands.entity(player_entity).insert((
         AbilityLoadout::new([
             AbilityId::AutoAttack,
+            AbilityId::RighteousStrike,
             AbilityId::Block,
             AbilityId::Dodge,
             AbilityId::Parry,
-            AbilityId::Taunt,
+            AbilityId::Challenge,
+            AbilityId::Smite,
         ]),
         equipment,
         inventory,

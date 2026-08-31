@@ -15,8 +15,8 @@ pub use combat::{
     AbilityDefinition, AbilityId, AbilityKind, AbilityLoadout, AbilityRecoveryPolicy, AbilityTab,
     ActiveAbilityRules, AttackBonuses, AutoAttackState, BuffBonuses, CharacterStats,
     CombatActionPolicy, CombatStyle, Combatant, DefenseBonuses, EquipmentItemKind, EquipmentSlot,
-    EquipmentState, EquippedItem, Health, ItemEffect, ItemEffectId, ItemEffectStacking, ItemId,
-    MELEE_RANGE, NaturalWeapon, PrimaryStats, SecondaryStats, StatBonuses, TalentBonuses,
+    EquipmentState, EquippedItem, Faith, Health, ItemEffect, ItemEffectId, ItemEffectStacking,
+    ItemId, MELEE_RANGE, NaturalWeapon, PrimaryStats, SecondaryStats, StatBonuses, TalentBonuses,
     TemporaryBonuses, WeaponHandedness, WeaponKind, WeaponStats, apply_damage, apply_healing,
     is_in_back_arc, is_in_front_combat_arc,
 };

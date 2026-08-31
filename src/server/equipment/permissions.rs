@@ -10,7 +10,7 @@ use crate::{
 /// This is authoritative server-side gameplay validation.
 pub(crate) fn can_equip_weapon(class: PlayerClass, weapon: WeaponKind) -> bool {
     match class {
-        PlayerClass::Tank => {
+        PlayerClass::Templar => {
             matches!(
                 weapon,
                 WeaponKind::Sword
@@ -18,36 +18,17 @@ pub(crate) fn can_equip_weapon(class: PlayerClass, weapon: WeaponKind) -> bool {
                     | WeaponKind::Mace
                     | WeaponKind::Polearm
                     | WeaponKind::FistWeapon
-                    | WeaponKind::Crossbow
-                    | WeaponKind::Gun
             )
         }
 
-        PlayerClass::Healer => {
-            matches!(
-                weapon,
-                WeaponKind::Mace
-                    | WeaponKind::Dagger
-                    | WeaponKind::Staff
-                    | WeaponKind::FistWeapon
-                    | WeaponKind::Wand
-            )
-        }
-
-        PlayerClass::Dps => {
-            matches!(
-                weapon,
-                WeaponKind::Sword
-                    | WeaponKind::Axe
-                    | WeaponKind::Mace
-                    | WeaponKind::Dagger
-                    | WeaponKind::Polearm
-                    | WeaponKind::FistWeapon
-                    | WeaponKind::Bow
-                    | WeaponKind::Crossbow
-                    | WeaponKind::Gun
-            )
-        }
+        // Future classes do not receive equipment permissions
+        // until their gameplay designs are implemented.
+        PlayerClass::Theurgist
+        | PlayerClass::Cleric
+        | PlayerClass::Inquisitor
+        | PlayerClass::Prophet
+        | PlayerClass::Exorcist
+        | PlayerClass::Pilgrim => false,
     }
 }
 
@@ -93,7 +74,7 @@ pub(crate) fn can_equip_item(class: PlayerClass, slot: EquipmentSlot, item: &Equ
                 return false;
             }
 
-            matches!(class, PlayerClass::Tank | PlayerClass::Healer)
+            class == PlayerClass::Templar
         }
 
         // -------------------------------------------------

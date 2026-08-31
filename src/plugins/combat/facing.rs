@@ -1,9 +1,6 @@
 use bevy::prelude::*;
 
-use super::abilities::{
-    BACK_COMBAT_ARC_DEGREES,
-    FRONT_COMBAT_ARC_DEGREES,
-};
+use super::abilities::{BACK_COMBAT_ARC_DEGREES, FRONT_COMBAT_ARC_DEGREES};
 
 /// Returns true if `other_position` lies inside actor's 90-degree
 /// rear combat arc.
@@ -44,17 +41,12 @@ pub fn is_in_back_arc(actor_transform: &Transform, other_position: Vec3) -> bool
     backward.dot(direction_to_other) >= minimum_dot
 }
 
-pub fn is_in_front_combat_arc(
-    actor_transform: &Transform,
-    target_position: Vec3,
-) -> bool {
-    let mut direction_to_target =
-        target_position - actor_transform.translation;
+pub fn is_in_front_combat_arc(actor_transform: &Transform, target_position: Vec3) -> bool {
+    let mut direction_to_target = target_position - actor_transform.translation;
 
     direction_to_target.y = 0.0;
 
-    let direction_to_target =
-        direction_to_target.normalize_or_zero();
+    let direction_to_target = direction_to_target.normalize_or_zero();
 
     if direction_to_target.length_squared() <= f32::EPSILON {
         return true;
@@ -62,22 +54,13 @@ pub fn is_in_front_combat_arc(
 
     let forward = actor_transform.forward().as_vec3();
 
-    let forward = Vec3::new(
-        forward.x,
-        0.0,
-        forward.z,
-    )
-    .normalize_or_zero();
+    let forward = Vec3::new(forward.x, 0.0, forward.z).normalize_or_zero();
 
-    let dot = forward
-        .dot(direction_to_target)
-        .clamp(-1.0, 1.0);
+    let dot = forward.dot(direction_to_target).clamp(-1.0, 1.0);
 
     let angle = dot.acos();
 
-    let half_front_arc_radians =
-        (FRONT_COMBAT_ARC_DEGREES * 0.5)
-            .to_radians();
+    let half_front_arc_radians = (FRONT_COMBAT_ARC_DEGREES * 0.5).to_radians();
 
     angle <= half_front_arc_radians
 }

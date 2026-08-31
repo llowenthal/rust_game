@@ -5,7 +5,7 @@ use lightyear::prelude::{InterpolationTarget, NetworkTarget, Replicate};
 
 use crate::{
     plugins::{Combatant, Enemy, Health},
-    server::target_ids::TargetableIdAllocator,
+    server::{combat::ThreatTable, target_ids::TargetableIdAllocator},
     shared::{ActorProfile, CurrentTarget, EnemyKind, EnemyProfile, NetworkTransform},
 };
 
@@ -52,6 +52,7 @@ pub(crate) fn spawn_enemy(
             targetable_id,
             CurrentTarget::default(),
             Health::new(config.maximum_health),
+            ThreatTable::default(),
             // Authoritative transform state.
             initial_transform,
             GlobalTransform::default(),

@@ -397,20 +397,15 @@ pub(super) fn send_player_profile_on_connect(
 
 fn player_class_color(class: PlayerClass) -> Color {
     match class {
-        PlayerClass::Tank => {
-            // Blue
-            Color::srgb(0.10, 0.30, 0.90)
-        }
+        PlayerClass::Templar => Color::srgb(0.85, 0.75, 0.25),
 
-        PlayerClass::Healer => {
-            // Green
-            Color::srgb(0.10, 0.75, 0.25)
-        }
-
-        PlayerClass::Dps => {
-            // Yellow
-            Color::srgb(0.90, 0.75, 0.10)
-        }
+        // Placeholder colors for future classes.
+        PlayerClass::Theurgist => Color::srgb(0.45, 0.60, 0.95),
+        PlayerClass::Cleric => Color::srgb(0.95, 0.95, 0.85),
+        PlayerClass::Inquisitor => Color::srgb(0.65, 0.25, 0.25),
+        PlayerClass::Prophet => Color::srgb(0.55, 0.80, 0.65),
+        PlayerClass::Exorcist => Color::srgb(0.55, 0.40, 0.70),
+        PlayerClass::Pilgrim => Color::srgb(0.65, 0.55, 0.40),
     }
 }
 

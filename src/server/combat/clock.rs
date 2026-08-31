@@ -70,7 +70,7 @@ pub(crate) fn drive_combat_ticks(world: &mut World) {
 
             clock.tick += 1;
 
-            info!("COMBAT TICK: {}", clock.tick);
+            //info!("COMBAT TICK: {}", clock.tick);
         }
 
         world.run_schedule(CombatTick);

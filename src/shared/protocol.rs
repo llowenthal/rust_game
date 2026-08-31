@@ -1,3 +1,4 @@
+//src/shared/protocol.rs
 use std::time::Duration;
 
 use bevy::ecs::entity::{EntityMapper, MapEntities};
@@ -8,8 +9,8 @@ use lightyear::prelude::*;
 use serde::{Deserialize, Serialize};
 
 use crate::plugins::{
-    AbilityId, AbilityLoadout, CharacterStats, EquipmentSlot, EquipmentState, Health,
-    InventoryState,
+    AbilityId, AbilityLoadout, AbilityTab, CharacterStats, EquipmentSlot, EquipmentState, Faith,
+    Health, InventoryState,
 };
 
 // ---------------------------------------------------------
@@ -50,30 +51,53 @@ pub struct EnemyProfile {
 /// replicated player identity, visuals, and eventually gameplay.
 #[derive(Serialize, Deserialize, Debug, Default, Clone, Copy, PartialEq, Eq, Hash, Reflect)]
 pub enum PlayerClass {
-    Tank,
-    Healer,
-
     #[default]
-    Dps,
+    Templar,
+    Theurgist,
+    Cleric,
+    Inquisitor,
+    Prophet,
+    Exorcist,
+    Pilgrim,
 }
 
 impl PlayerClass {
+    pub const SELECTABLE: &'static [PlayerClass] = &[PlayerClass::Templar];
+
     pub fn label(self) -> &'static str {
         match self {
-            Self::Tank => "Tank",
-            Self::Healer => "Healer",
-            Self::Dps => "DPS",
+            Self::Templar => "Templar",
+            Self::Theurgist => "Theurgist",
+            Self::Cleric => "Cleric",
+            Self::Inquisitor => "Inquisitor",
+            Self::Prophet => "Prophet",
+            Self::Exorcist => "Exorcist",
+            Self::Pilgrim => "Pilgrim",
+        }
+    }
+
+    pub fn ability_tab(self) -> AbilityTab {
+        match self {
+            PlayerClass::Templar => AbilityTab::Templar,
+            PlayerClass::Theurgist => AbilityTab::Theurgist,
+            PlayerClass::Cleric => AbilityTab::Cleric,
+            PlayerClass::Inquisitor => AbilityTab::Inquisitor,
+            PlayerClass::Prophet => AbilityTab::Prophet,
+            PlayerClass::Exorcist => AbilityTab::Exorcist,
+            PlayerClass::Pilgrim => AbilityTab::Pilgrim,
         }
     }
 
     /// Temporary text icon used by the connection screen.
-    ///
-    /// We can replace these with actual image assets later.
     pub fn icon(self) -> &'static str {
         match self {
-            Self::Tank => "T",
-            Self::Healer => "+",
-            Self::Dps => "D",
+            Self::Templar => "T",
+            Self::Theurgist => "Th",
+            Self::Cleric => "C",
+            Self::Inquisitor => "I",
+            Self::Prophet => "P",
+            Self::Exorcist => "E",
+            Self::Pilgrim => "Pi",
         }
     }
 }
@@ -250,6 +274,8 @@ impl Plugin for ProtocolPlugin {
         app.component::<CurrentTarget>().replicate();
 
         app.component::<Health>().replicate();
+
+        app.component::<Faith>().replicate();
 
         app.component::<CharacterStats>().replicate();
 

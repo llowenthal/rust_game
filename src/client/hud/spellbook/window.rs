@@ -1,8 +1,9 @@
+//src/client/hud/spellbook/window.rs
 use bevy::{prelude::*, text::FontSize};
 
 use super::{
     components::{SpellbookCloseButton, SpellbookTab, SpellbookTabButton, SpellbookWindow},
-    general::spawn_general_page,
+    general::spawn_ability_page,
 };
 
 use crate::client::hud::components::GameplayHud;
@@ -148,7 +149,8 @@ pub(super) fn spawn_spellbook(commands: &mut Commands) {
                         BorderColor::all(Color::srgb(0.32, 0.21, 0.10)),
                     ))
                     .with_children(|page| {
-                        spawn_general_page(page);
+                        spawn_ability_page(page, SpellbookTab::General);
+                        spawn_ability_page(page, SpellbookTab::ClassAbilities);
                     });
 
                     // -------------------------------------
@@ -169,6 +171,7 @@ pub(super) fn spawn_spellbook(commands: &mut Commands) {
                     })
                     .with_children(|tabs| {
                         spawn_general_tab(tabs);
+                        spawn_class_abilities_tab(tabs);
                     });
                 });
         });
@@ -203,6 +206,40 @@ fn spawn_general_tab(parent: &mut ChildSpawnerCommands) {
             // Temporary General-tab icon.
             tab.spawn((
                 Text::new("G"),
+                TextFont {
+                    font_size: FontSize::Px(24.0),
+                    ..default()
+                },
+                TextColor(GOLD_COLOR),
+            ));
+        });
+}
+
+fn spawn_class_abilities_tab(parent: &mut ChildSpawnerCommands) {
+    parent
+        .spawn((
+            Button,
+            SpellbookTabButton {
+                tab: SpellbookTab::ClassAbilities,
+            },
+            Node {
+                width: px(54),
+                height: px(54),
+
+                align_items: AlignItems::Center,
+                justify_content: JustifyContent::Center,
+
+                border: UiRect::all(px(3)),
+
+                ..default()
+            },
+            BackgroundColor(Color::srgb(0.18, 0.16, 0.12)),
+            BorderColor::all(GOLD_COLOR),
+        ))
+        .with_children(|tab| {
+            // Temporary class-abilities tab icon.
+            tab.spawn((
+                Text::new("C"),
                 TextFont {
                     font_size: FontSize::Px(24.0),
                     ..default()

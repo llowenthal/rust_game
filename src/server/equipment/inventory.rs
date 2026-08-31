@@ -5,8 +5,8 @@ use lightyear::prelude::{MessageReceiver, RemoteId, server::ClientOf};
 
 use crate::{
     plugins::{
-         EquipmentSlot, EquipmentState, InventoryItem, InventoryItemKind,
-        InventoryState, PlayerOwner, WeaponHandedness,
+        EquipmentSlot, EquipmentState, InventoryItem, InventoryItemKind, InventoryState,
+        PlayerOwner, WeaponHandedness,
     },
     shared::{EquipInventoryItemRequest, PlayerClass, PlayerProfile},
 };

@@ -1,10 +1,7 @@
 use bevy::prelude::*;
 use rand::Rng;
 
-use crate::plugins::{
-    AbilityId, AbilityLoadout, CharacterStats, EquipmentState,
-    is_in_back_arc,
-};
+use crate::plugins::{AbilityId, AbilityLoadout, CharacterStats, EquipmentState, is_in_back_arc};
 
 const BASE_ATTACK_ROLL: f32 = 100.0;
 const BASE_DEFENSE_ROLL: f32 = 100.0;

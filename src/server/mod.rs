@@ -1,3 +1,4 @@
+//src/server/mod.rs
 mod app;
 mod combat;
 mod diagnostics;
@@ -14,9 +15,9 @@ use bevy::prelude::*;
 use lightyear::prelude::ReplicationMetadata;
 
 use combat::{
-    CombatClock, CombatPhase, CombatTick, CombatTickAccumulator, drive_combat_ticks,
-    execute_queued_abilities, handle_player_ability_input, resolve_auto_attacks,
-    resolve_pending_offensive_abilities,
+    CombatClock, CombatEncounterRegistry, CombatPhase, CombatTick, CombatTickAccumulator,
+    drive_combat_ticks, execute_queued_abilities, handle_player_ability_input,
+    resolve_auto_attacks, resolve_pending_offensive_abilities,
 };
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
@@ -53,6 +54,7 @@ impl Plugin for ServerPlugin {
 
         app.init_resource::<CombatClock>();
         app.init_resource::<CombatTickAccumulator>();
+        app.init_resource::<CombatEncounterRegistry>();
 
         app.add_schedule(Schedule::new(CombatTick));
 

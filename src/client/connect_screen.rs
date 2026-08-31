@@ -57,7 +57,7 @@ impl Default for ClientProfile {
     fn default() -> Self {
         Self {
             username: "Player".to_string(),
-            class: PlayerClass::Dps,
+            class: PlayerClass::Templar,
         }
     }
 }
@@ -79,7 +79,7 @@ impl Default for ConnectScreenState {
             status: "Choose a class and enter your connection information.".to_string(),
 
             connecting: false,
-            selected_class: PlayerClass::Dps,
+            selected_class: PlayerClass::Templar,
         }
     }
 }
@@ -226,11 +226,7 @@ fn spawn_connect_screen(
                             ..default()
                         },
                         Name::new("Class Selection",),
-                        children![
-                            class_button(PlayerClass::Tank,),
-                            class_button(PlayerClass::Healer,),
-                            class_button(PlayerClass::Dps,),
-                        ],
+                        children![class_button(PlayerClass::Templar,),],
                     ),
                     // -------------------------------------------------
                     // Username

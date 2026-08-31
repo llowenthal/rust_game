@@ -14,17 +14,22 @@ pub(super) struct SpellbookTabButton {
     pub tab: SpellbookTab,
 }
 
-/// Identifies the currently available spellbook categories.
+/// Identifies the spellbook's UI categories.
 ///
-/// The UI is designed to support up to eight tabs. Only General
-/// is exposed for now. Future class-specific categories can replace
-/// the reserved variants as those systems are implemented.
+/// General contains abilities shared independently of class.
+///
+/// ClassAbilities is a generic UI slot whose contents are determined
+/// by the local player's class. For example, a Templar sees Templar
+/// abilities here, while a Cleric will eventually see Cleric abilities.
+///
+/// The remaining slots are reserved for future spellbook categories.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum SpellbookTab {
     #[default]
     General,
 
-    Reserved2,
+    ClassAbilities,
+
     Reserved3,
     Reserved4,
     Reserved5,

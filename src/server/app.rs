@@ -1,3 +1,4 @@
+//src/server/app.rs
 use avian3d::prelude::PhysicsPlugins;
 
 use avian3d::dynamics::solver::islands::{IslandPlugin, IslandSleepingPlugin};

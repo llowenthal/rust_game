@@ -1,8 +1,11 @@
 mod abilities;
 mod clock;
 mod defense;
+mod encounter;
+mod engagement;
 mod melee;
 mod recovery;
+mod threat;
 
 pub(crate) use abilities::{
     PendingOffensiveAbility, QueuedAbility, execute_queued_abilities, handle_player_ability_input,
@@ -19,3 +22,11 @@ pub(crate) use clock::{
 };
 
 pub(crate) use recovery::{CombatActionState, CombatRecovery};
+
+pub(crate) use threat::{INITIAL_AGGRO_THREAT, THREAT_TARGET_SWITCH_RATIO, ThreatTable};
+
+pub(crate) use engagement::{EngagementResult, engage_player_with_hostile};
+
+pub(crate) use encounter::{
+    COMBAT_EXIT_DELAY_TICKS, CombatEncounter, CombatEncounterRegistry, EncounterId,
+};
