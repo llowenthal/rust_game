@@ -3,6 +3,9 @@ name = "my_game"
 version = "0.1.0"
 edition = "2024"
 
+[profile.dev]
+debug = 0
+
 [dependencies]
 bevy = { version = "0.19", features = ["system_clipboard"] }
 

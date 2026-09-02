@@ -65,6 +65,22 @@ pub fn engage_player_with_hostile(
     }
 }
 
+pub(crate) fn engage_if_hostile(
+    encounters: &mut CombatEncounterRegistry,
+    hostile_threat: Option<&mut ThreatTable>,
+    player: TargetableId,
+    target: TargetableId,
+) -> Option<EngagementResult> {
+    let hostile_threat = hostile_threat?;
+
+    Some(engage_player_with_hostile(
+        encounters,
+        hostile_threat,
+        player,
+        target,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,5 +170,39 @@ mod tests {
 
         assert_eq!(threat_two.threat_for(player_one), 0.0);
         assert_eq!(threat_two.threat_for(player_two), 1.0);
+    }
+
+    #[test]
+    fn engage_if_hostile_engages_target_with_threat_table() {
+        let player = TargetableId(1);
+        let hostile = TargetableId(2);
+
+        let mut encounters = CombatEncounterRegistry::default();
+        let mut threat = ThreatTable::default();
+
+        let result = engage_if_hostile(&mut encounters, Some(&mut threat), player, hostile);
+
+        assert!(result.is_some());
+        assert_eq!(threat.threat_for(player), INITIAL_AGGRO_THREAT);
+
+        let encounter_id = encounters
+            .encounter_for(player)
+            .expect("player should have joined an encounter");
+
+        assert_eq!(encounters.encounter_for(hostile), Some(encounter_id));
+    }
+
+    #[test]
+    fn engage_if_hostile_ignores_target_without_threat_table() {
+        let player = TargetableId(1);
+        let target = TargetableId(2);
+
+        let mut encounters = CombatEncounterRegistry::default();
+
+        let result = engage_if_hostile(&mut encounters, None, player, target);
+
+        assert_eq!(result, None);
+        assert_eq!(encounters.encounter_for(player), None);
+        assert_eq!(encounters.encounter_for(target), None);
     }
 }

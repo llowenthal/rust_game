@@ -3,8 +3,7 @@ use bevy::prelude::*;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityLoadout, CharacterStats, Combatant, Enemy, EquipmentState, Faith, Health,
-        Player,
+        AbilityId, AbilityLoadout, CharacterStats, Combatant, EquipmentState, Faith, Health, Player,
     },
     server::combat::{
         CombatActionState, CombatClock, CombatEncounterRegistry, CombatRecovery,
@@ -50,7 +49,6 @@ pub(crate) fn resolve_pending_offensive_abilities(
             Option<&AbilityLoadout>,
             Option<&CharacterStats>,
             Option<&EquipmentState>,
-            Option<&Enemy>,
             Option<&mut ThreatTable>,
         ),
         With<Combatant>,
@@ -93,21 +91,21 @@ pub(crate) fn resolve_pending_offensive_abilities(
                 );
             }
 
-            AbilityId::Smite => {
-                resolve_smite(
-                    player_entity,
-                    player_profile,
-                    player_transform,
-                    current_target,
-                    character_stats,
-                    equipment,
-                    &mut faith,
-                    &mut recovery,
-                    &mut action_state,
-                    &clock,
-                    &mut targets,
-                );
-            }
+            AbilityId::Smite => resolve_smite(
+                player_entity,
+                player_id,
+                player_profile,
+                player_transform,
+                current_target,
+                character_stats,
+                equipment,
+                &mut faith,
+                &mut recovery,
+                &mut action_state,
+                &clock,
+                &mut encounters,
+                &mut targets,
+            ),
 
             AbilityId::IceBolt => {
                 info!(

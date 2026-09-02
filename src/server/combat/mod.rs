@@ -1,5 +1,6 @@
 mod abilities;
 mod clock;
+mod damage;
 mod defense;
 mod encounter;
 mod engagement;
@@ -25,8 +26,12 @@ pub(crate) use recovery::{CombatActionState, CombatRecovery};
 
 pub(crate) use threat::{INITIAL_AGGRO_THREAT, THREAT_TARGET_SWITCH_RATIO, ThreatTable};
 
-pub(crate) use engagement::{EngagementResult, engage_player_with_hostile};
+pub(crate) use engagement::{EngagementResult, engage_if_hostile, engage_player_with_hostile};
 
 pub(crate) use encounter::{
     COMBAT_EXIT_DELAY_TICKS, CombatEncounter, CombatEncounterRegistry, EncounterId,
+};
+
+pub(crate) use damage::{
+    CombatDamageResult, DamageResult, apply_combat_damage, apply_damage, apply_damage_threat,
 };

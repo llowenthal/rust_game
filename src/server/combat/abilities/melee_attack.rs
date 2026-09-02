@@ -4,8 +4,8 @@ use rand::Rng;
 
 use crate::{
     plugins::{
-        AbilityLoadout, CharacterStats, CombatStyle, Combatant, Enemy, EquipmentItemKind,
-        EquipmentState, Health, MELEE_RANGE, is_in_front_combat_arc,
+        AbilityLoadout, CharacterStats, CombatStyle, Combatant, EquipmentItemKind, EquipmentState,
+        Health, MELEE_RANGE, is_in_front_combat_arc,
     },
     server::combat::{
         AttackOutcome, COMBAT_TICK_SECONDS, IncomingAttackKind, ThreatTable,
@@ -57,7 +57,6 @@ pub(crate) fn resolve_melee_ability_attack(
             Option<&AbilityLoadout>,
             Option<&CharacterStats>,
             Option<&EquipmentState>,
-            Option<&Enemy>,
             Option<&mut ThreatTable>,
         ),
         With<Combatant>,
@@ -74,11 +73,10 @@ pub(crate) fn resolve_melee_ability_attack(
         target_loadout,
         target_stats,
         target_equipment,
-        _target_enemy,
         _target_threat,
     ) = targets
         .iter_mut()
-        .find(|(_, id, _, _, _, _, _, _, _, _)| **id == target_id)?;
+        .find(|(_, id, _, _, _, _, _, _, _)| **id == target_id)?;
 
     if target_entity == attacker_entity || target_health.is_dead() {
         return None;
