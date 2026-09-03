@@ -12,8 +12,9 @@ use crate::{
 };
 
 use super::{
-    AttackOutcome, COMBAT_TICK_SECONDS, CombatActionState, CombatClock, CombatRecovery,
-    IncomingAttackKind, resolve_physical_attack_outcome,
+    AttackOutcome, COMBAT_TICK_SECONDS, CombatActionState, CombatClock, CombatEncounterRegistry,
+    CombatRecovery, IncomingAttackKind, ThreatTable, apply_combat_damage, engage_if_hostile,
+    resolve_physical_attack_outcome,
 };
 
 /// Resolves persistent auto-attacks.
@@ -26,10 +27,12 @@ use super::{
 /// Creatures without equipped weapons may fall back to NaturalWeapon.
 pub(crate) fn resolve_auto_attacks(
     clock: Res<CombatClock>,
+    mut encounters: ResMut<CombatEncounterRegistry>,
 
     mut attackers: Query<
         (
             Entity,
+            &TargetableId,
             &ActorProfile,
             &Transform,
             &CurrentTarget,
@@ -54,12 +57,14 @@ pub(crate) fn resolve_auto_attacks(
             Option<&AbilityLoadout>,
             Option<&CharacterStats>,
             Option<&EquipmentState>,
+            Option<&mut ThreatTable>,
         ),
         With<Combatant>,
     >,
 ) {
     for (
         attacker_entity,
+        attacker_id,
         attacker_profile,
         attacker_transform,
         current_target,
@@ -115,9 +120,10 @@ pub(crate) fn resolve_auto_attacks(
             target_loadout,
             target_character_stats,
             target_equipment,
+            target_threat,
         )) = targets
             .iter_mut()
-            .find(|(_, id, _, _, _, _, _, _)| **id == target_id)
+            .find(|(_, id, _, _, _, _, _, _, _)| **id == target_id)
         else {
             continue;
         };
@@ -217,6 +223,12 @@ pub(crate) fn resolve_auto_attacks(
             target_equipment,
         );
 
+        let mut target_threat = target_threat;
+
+        if let Some(threat) = target_threat.as_deref_mut() {
+            engage_if_hostile(&mut encounters, Some(threat), *attacker_id, target_id);
+        }
+
         // Any real attack attempt consumes the offensive cycle.
         //
         // Hit, miss, dodge, parry, and block all count.
@@ -239,15 +251,22 @@ pub(crate) fn resolve_auto_attacks(
                     continue;
                 };
 
-                target_health.damage(damage);
+                let combat_damage = apply_combat_damage(
+                    &mut target_health,
+                    target_threat.as_deref_mut(),
+                    *attacker_id,
+                    attacker_character_stats,
+                    damage,
+                    1.0,
+                );
 
                 info!(
                     "AUTO ATTACK ({:?}): '{}' hit '{}' for {:.0} damage \
-                     (health {:.0}/{:.0})",
+     (health {:.0}/{:.0})",
                     style,
                     attacker_profile.display_name,
                     target_profile.display_name,
-                    damage,
+                    combat_damage.damage.effective,
                     target_health.current,
                     target_health.maximum,
                 );

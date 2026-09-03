@@ -1,3 +1,4 @@
+//src/server/enemies/ai/components.rs
 use bevy::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

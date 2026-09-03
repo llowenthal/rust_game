@@ -283,6 +283,14 @@ impl CombatEncounter {
         !self.hostiles.is_empty()
     }
 
+    pub fn hostiles(&self) -> impl Iterator<Item = TargetableId> + '_ {
+        self.hostiles.iter().copied()
+    }
+
+    pub fn players(&self) -> impl Iterator<Item = TargetableId> + '_ {
+        self.players.iter().copied()
+    }
+
     pub fn is_ready_to_end(&self, current_tick: u64) -> bool {
         self.hostiles.is_empty()
             && self

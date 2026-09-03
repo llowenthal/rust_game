@@ -1,6 +1,7 @@
 mod abilities;
 mod clock;
 mod damage;
+mod death;
 mod defense;
 mod encounter;
 mod engagement;
@@ -35,3 +36,5 @@ pub(crate) use encounter::{
 pub(crate) use damage::{
     CombatDamageResult, DamageResult, apply_combat_damage, apply_damage, apply_damage_threat,
 };
+
+pub(crate) use death::cleanup_dead_players;

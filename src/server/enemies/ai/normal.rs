@@ -1,53 +1,77 @@
+//src/server/enemies/ai/normal.rs
 use avian3d::prelude::{LinearVelocity, Rotation};
 use bevy::prelude::*;
 
 use crate::{
     plugins::{AutoAttackState, Health, Player},
+    server::combat::{CombatEncounterRegistry, ThreatTable, engage_if_hostile},
     shared::{CurrentTarget, TargetableId},
 };
 
 use super::components::{EnemyAiState, NormalEnemyAi};
 
 pub(crate) fn update_normal_enemy_ai(
+    mut encounters: ResMut<CombatEncounterRegistry>,
+
     mut enemies: Query<(
+        &TargetableId,
         &Transform,
         &mut Rotation,
         &mut LinearVelocity,
         &mut NormalEnemyAi,
         &mut CurrentTarget,
         &mut AutoAttackState,
+        &mut ThreatTable,
     )>,
 
     players: Query<(&TargetableId, &Transform, &Health), With<Player>>,
 ) {
     for (
+        enemy_id,
         enemy_transform,
         mut rotation,
         mut velocity,
         mut ai,
         mut current_target,
         mut auto_attack,
+        mut threat,
     ) in &mut enemies
     {
         // -------------------------------------------------
-        // Validate existing target
+        // Select combat target
         // -------------------------------------------------
 
-        let current_player = current_target.0.and_then(|target_id| {
+        let current_target_id = current_target.0.filter(|target_id| {
             players
                 .iter()
-                .find(|(id, _, health)| **id == target_id && !health.is_dead())
+                .any(|(id, _, health)| *id == *target_id && !health.is_dead())
         });
 
-        // -------------------------------------------------
-        // Acquire a target if we don't already have one
-        // -------------------------------------------------
+        let selected_target_id = if threat.is_empty() {
+            let proximity_target = find_nearest_player_id_in_range(
+                enemy_transform.translation,
+                ai.aggro_radius,
+                &players,
+            );
 
-        let target_player = if let Some(player) = current_player {
-            Some(player)
+            if let Some(player_id) = proximity_target {
+                // Proximity aggro is a real combat engagement.
+                //
+                // This establishes the encounter and gives the player
+                // the initial aggro threat before the enemy begins chasing.
+                engage_if_hostile(&mut encounters, Some(&mut threat), player_id, *enemy_id);
+            }
+
+            proximity_target
         } else {
-            find_nearest_player_in_range(enemy_transform.translation, ai.aggro_radius, &players)
+            select_threat_target_id(current_target_id, &threat, &players)
         };
+
+        let target_player = selected_target_id.and_then(|selected_id| {
+            players
+                .iter()
+                .find(|(id, _, health)| **id == selected_id && !health.is_dead())
+        });
 
         // -------------------------------------------------
         // No target: patrol / return home
@@ -174,11 +198,47 @@ pub(crate) fn update_normal_enemy_ai(
     }
 }
 
-fn find_nearest_player_in_range<'a>(
+fn select_threat_target_id(
+    current_target: Option<TargetableId>,
+    threat: &ThreatTable,
+    players: &Query<(&TargetableId, &Transform, &Health), With<Player>>,
+) -> Option<TargetableId> {
+    if let Some(current_id) = current_target {
+        if threat.threat_for(current_id) > 0.0 {
+            if let Some((highest_id, _)) = threat.highest_threat_target() {
+                if highest_id == current_id || !threat.should_switch_target(current_id, highest_id)
+                {
+                    return Some(current_id);
+                }
+
+                if player_is_alive(highest_id, players) {
+                    return Some(highest_id);
+                }
+            }
+
+            return Some(current_id);
+        }
+    }
+
+    let (highest_id, _) = threat.highest_threat_target()?;
+
+    player_is_alive(highest_id, players).then_some(highest_id)
+}
+
+fn player_is_alive(
+    target_id: TargetableId,
+    players: &Query<(&TargetableId, &Transform, &Health), With<Player>>,
+) -> bool {
+    players
+        .iter()
+        .any(|(id, _, health)| *id == target_id && !health.is_dead())
+}
+
+fn find_nearest_player_id_in_range(
     enemy_position: Vec3,
     range: f32,
-    players: &'a Query<(&TargetableId, &Transform, &Health), With<Player>>,
-) -> Option<(&'a TargetableId, &'a Transform, &'a Health)> {
+    players: &Query<(&TargetableId, &Transform, &Health), With<Player>>,
+) -> Option<TargetableId> {
     let mut closest = None;
     let mut closest_distance = range;
 
@@ -191,8 +251,7 @@ fn find_nearest_player_in_range<'a>(
 
         if distance < closest_distance {
             closest_distance = distance;
-
-            closest = Some((target_id, transform, health));
+            closest = Some(*target_id);
         }
     }
 
