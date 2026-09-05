@@ -3,12 +3,16 @@ use bevy::prelude::*;
 
 use crate::{
     plugins::{
-        AbilityId, AbilityRecoveryPolicy, AutoAttackState, CombatActionPolicy, Faith, Player,
+        AbilityId, AbilityRecoveryPolicy, AutoAttackState, CombatActionPolicy, Combatant, Faith,
+        Health, Player,
     },
-    server::combat::{CombatActionState, CombatClock, CombatRecovery},
+    server::combat::{
+        CombatActionState, CombatClock, CombatEncounterRegistry, CombatRecovery, ThreatTable,
+    },
+    shared::{ActorProfile, CurrentTarget, TargetableId},
 };
 
-use super::attack::toggle_auto_attack;
+use super::{attack::toggle_auto_attack, resolve_challenge};
 
 /// Most recent player combat intent waiting to execute.
 ///
@@ -47,8 +51,13 @@ pub(crate) struct PendingOffensiveAbility {
 pub(crate) fn execute_queued_abilities(
     clock: Res<CombatClock>,
 
+    mut encounters: ResMut<CombatEncounterRegistry>,
+
     mut players: Query<
         (
+            &TargetableId,
+            &ActorProfile,
+            &CurrentTarget,
             &mut QueuedAbility,
             &mut PendingOffensiveAbility,
             &mut AutoAttackState,
@@ -58,9 +67,29 @@ pub(crate) fn execute_queued_abilities(
         ),
         With<Player>,
     >,
+
+    mut targets: Query<
+        (
+            &TargetableId,
+            &ActorProfile,
+            &Health,
+            &mut CurrentTarget,
+            Option<&mut ThreatTable>,
+        ),
+        (With<Combatant>, Without<Player>),
+    >,
 ) {
-    for (mut queued, mut pending_offensive, mut auto_attack, faith, recovery, mut action_state) in
-        &mut players
+    for (
+        player_id,
+        player_profile,
+        current_target,
+        mut queued,
+        mut pending_offensive,
+        mut auto_attack,
+        faith,
+        recovery,
+        mut action_state,
+    ) in &mut players
     {
         let Some(ability) = queued.ability else {
             continue;
@@ -137,9 +166,14 @@ pub(crate) fn execute_queued_abilities(
             }
 
             AbilityId::Challenge => {
-                info!(
-                    "SERVER ABILITY: Challenge executed on combat tick {}",
-                    clock.tick,
+                resolve_challenge(
+                    player_id,
+                    player_profile,
+                    current_target,
+                    &mut action_state,
+                    &clock,
+                    &mut encounters,
+                    &mut targets,
                 );
             }
 
@@ -159,7 +193,7 @@ pub(crate) fn execute_queued_abilities(
             }
         }
 
-        if consumes_action {
+        if consumes_action && ability != AbilityId::Challenge {
             action_state.consume(clock.tick);
         }
         queued.ability = None;

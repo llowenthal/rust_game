@@ -83,6 +83,7 @@ pub(crate) fn engage_if_hostile(
 
 #[cfg(test)]
 mod tests {
+    use super::super::INITIAL_AGGRO_THREAT;
     use super::*;
 
     #[test]

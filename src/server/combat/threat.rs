@@ -9,6 +9,8 @@ pub const INITIAL_AGGRO_THREAT: f32 = 1.0;
 
 pub const THREAT_TARGET_SWITCH_RATIO: f32 = 1.10;
 
+pub const TAUNT_THREAT_RATIO: f32 = 1.10;
+
 /// Authoritative per-NPC threat table.
 ///
 /// Each hostile NPC owns its own table. Threat is tracked against
@@ -40,6 +42,39 @@ impl ThreatTable {
     /// This does not overwrite threat that has already been generated.
     pub fn add_initial_aggro(&mut self, target: TargetableId) {
         self.entries.entry(target).or_insert(INITIAL_AGGRO_THREAT);
+    }
+
+    /// Raises a target's threat to the taunt threshold.
+    ///
+    /// A taunt never reduces existing threat. If another target currently
+    /// has the highest threat, the taunting target is raised to 110% of
+    /// that value.
+    ///
+    /// If the table has no existing threat, normal initial aggro is used.
+    ///
+    /// Returns the target's resulting threat value.
+    pub fn taunt_to_highest(&mut self, target: TargetableId) -> f32 {
+        let current_threat = self.threat_for(target);
+
+        let highest_other_threat = self
+            .entries
+            .iter()
+            .filter(|(other, _)| **other != target)
+            .map(|(_, threat)| *threat)
+            .max_by(f32::total_cmp)
+            .unwrap_or(0.0);
+
+        let taunt_threat = if highest_other_threat > 0.0 {
+            highest_other_threat * TAUNT_THREAT_RATIO
+        } else {
+            INITIAL_AGGRO_THREAT
+        };
+
+        let resulting_threat = current_threat.max(taunt_threat);
+
+        self.entries.insert(target, resulting_threat);
+
+        resulting_threat
     }
 
     /// Removes a target entirely from this NPC's threat table.
@@ -160,5 +195,50 @@ mod tests {
 
         assert_eq!(table.threat_for(target), 0.0);
         assert!(table.is_empty());
+    }
+
+    #[test]
+    fn taunt_raises_target_above_highest_threat() {
+        let mut table = ThreatTable::default();
+
+        let current_target = TargetableId(1);
+        let taunter = TargetableId(2);
+
+        table.add_threat(current_target, 100.0);
+        table.add_threat(taunter, 40.0);
+
+        let resulting_threat = table.taunt_to_highest(taunter);
+
+        assert_eq!(resulting_threat, 110.0);
+        assert_eq!(table.threat_for(taunter), 110.0);
+        assert!(table.should_switch_target(current_target, taunter));
+    }
+
+    #[test]
+    fn taunt_never_reduces_or_increases_current_leader() {
+        let mut table = ThreatTable::default();
+
+        let taunter = TargetableId(1);
+        let other = TargetableId(2);
+
+        table.add_threat(taunter, 150.0);
+        table.add_threat(other, 100.0);
+
+        let resulting_threat = table.taunt_to_highest(taunter);
+
+        assert_eq!(resulting_threat, 150.0);
+        assert_eq!(table.threat_for(taunter), 150.0);
+    }
+
+    #[test]
+    fn taunt_establishes_initial_threat_on_empty_table() {
+        let mut table = ThreatTable::default();
+
+        let taunter = TargetableId(1);
+
+        let resulting_threat = table.taunt_to_highest(taunter);
+
+        assert_eq!(resulting_threat, INITIAL_AGGRO_THREAT);
+        assert_eq!(table.threat_for(taunter), INITIAL_AGGRO_THREAT);
     }
 }

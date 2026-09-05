@@ -16,8 +16,9 @@ use lightyear::prelude::ReplicationMetadata;
 
 use combat::{
     CombatClock, CombatEncounterRegistry, CombatPhase, CombatTick, CombatTickAccumulator,
-    cleanup_dead_players, drive_combat_ticks, execute_queued_abilities,
-    handle_player_ability_input, resolve_auto_attacks, resolve_pending_offensive_abilities,
+    cleanup_dead_hostiles, cleanup_dead_players, cleanup_finished_combat_encounters,
+    drive_combat_ticks, execute_queued_abilities, handle_player_ability_input,
+    resolve_auto_attacks, resolve_pending_offensive_abilities,
 };
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
@@ -110,6 +111,10 @@ impl Plugin for ServerPlugin {
                 resolve_pending_offensive_abilities.in_set(CombatPhase::Attacks),
                 resolve_auto_attacks.in_set(CombatPhase::Attacks),
                 cleanup_dead_players.in_set(CombatPhase::Cleanup),
+                cleanup_dead_hostiles.in_set(CombatPhase::Cleanup),
+                cleanup_finished_combat_encounters
+                    .after(cleanup_dead_hostiles)
+                    .in_set(CombatPhase::Cleanup),
             ),
         );
 

@@ -221,7 +221,7 @@ mod tests {
         let source = TargetableId(1);
         let mut health = Health::new(100.0);
 
-        let result = apply_combat_damage(&mut health, Some(&mut threat), source, None, 20.0, 1.0);
+        let result = apply_combat_damage(&mut health, None, source, None, 20.0, 1.0);
 
         assert_eq!(result.damage.effective, 20.0);
         assert_eq!(result.threat_generated, 0.0);

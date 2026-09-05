@@ -37,4 +37,6 @@ pub(crate) use damage::{
     CombatDamageResult, DamageResult, apply_combat_damage, apply_damage, apply_damage_threat,
 };
 
-pub(crate) use death::cleanup_dead_players;
+pub(crate) use death::{
+    cleanup_dead_hostiles, cleanup_dead_players, cleanup_finished_combat_encounters,
+};

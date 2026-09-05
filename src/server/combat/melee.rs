@@ -78,6 +78,19 @@ pub(crate) fn resolve_auto_attacks(
     ) in &mut attackers
     {
         // -------------------------------------------------
+        // Attacker validation
+        // -------------------------------------------------
+
+        let attacker_is_dead = targets
+            .iter_mut()
+            .find(|(entity, _, _, _, _, _, _, _, _)| *entity == attacker_entity)
+            .is_some_and(|(_, _, _, _, health, _, _, _, _)| health.is_dead());
+
+        if attacker_is_dead {
+            continue;
+        }
+
+        // -------------------------------------------------
         // Auto Attack state
         // -------------------------------------------------
 

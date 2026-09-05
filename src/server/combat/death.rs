@@ -1,11 +1,11 @@
 use bevy::prelude::*;
 
 use crate::{
-    plugins::{Health, Player},
+    plugins::{Enemy, Health, Player},
     shared::TargetableId,
 };
 
-use super::{CombatEncounterRegistry, ThreatTable};
+use super::{CombatClock, CombatEncounterRegistry, ThreatTable};
 
 pub(crate) fn cleanup_dead_players(
     mut encounters: ResMut<CombatEncounterRegistry>,
@@ -37,6 +37,50 @@ pub(crate) fn cleanup_dead_players(
         info!(
             "COMBAT DEATH: removed dead player {:?} from encounter {:?}",
             player_id, encounter_id
+        );
+    }
+}
+
+pub(crate) fn cleanup_dead_hostiles(
+    clock: Res<CombatClock>,
+    mut encounters: ResMut<CombatEncounterRegistry>,
+    mut hostiles: Query<(&TargetableId, &Health, &mut ThreatTable), With<Enemy>>,
+) {
+    for (hostile_id, health, mut threat) in &mut hostiles {
+        if !health.is_dead() {
+            continue;
+        }
+
+        // A hostile without encounter membership has either already
+        // been processed or died outside an active encounter.
+        let Some(encounter_id) = encounters.encounter_for(*hostile_id) else {
+            continue;
+        };
+
+        // This hostile no longer has an active threat relationship.
+        threat.clear();
+
+        // Removing the final hostile starts the encounter's
+        // three-combat-tick exit countdown.
+        encounters.remove_hostile(*hostile_id, clock.tick);
+
+        info!(
+            "COMBAT DEATH: removed dead hostile {:?} from encounter {:?} on tick {}",
+            hostile_id, encounter_id, clock.tick,
+        );
+    }
+}
+
+pub(crate) fn cleanup_finished_combat_encounters(
+    clock: Res<CombatClock>,
+    mut encounters: ResMut<CombatEncounterRegistry>,
+) {
+    let finished = encounters.cleanup_finished_encounters(clock.tick);
+
+    for encounter_id in finished {
+        info!(
+            "COMBAT: encounter {:?} ended on tick {}",
+            encounter_id, clock.tick,
         );
     }
 }

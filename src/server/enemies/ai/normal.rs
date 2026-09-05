@@ -1,5 +1,5 @@
 //src/server/enemies/ai/normal.rs
-use avian3d::prelude::{LinearVelocity, Rotation};
+use avian3d::prelude::{AngularVelocity, LinearVelocity, Rotation};
 use bevy::prelude::*;
 
 use crate::{
@@ -16,8 +16,10 @@ pub(crate) fn update_normal_enemy_ai(
     mut enemies: Query<(
         &TargetableId,
         &Transform,
+        &Health,
         &mut Rotation,
         &mut LinearVelocity,
+        &mut AngularVelocity,
         &mut NormalEnemyAi,
         &mut CurrentTarget,
         &mut AutoAttackState,
@@ -29,14 +31,26 @@ pub(crate) fn update_normal_enemy_ai(
     for (
         enemy_id,
         enemy_transform,
+        health,
         mut rotation,
         mut velocity,
+        mut angular_velocity,
         mut ai,
         mut current_target,
         mut auto_attack,
         mut threat,
     ) in &mut enemies
     {
+        if health.is_dead() {
+            velocity.0 = Vec3::ZERO;
+            angular_velocity.0 = Vec3::ZERO;
+
+            auto_attack.enabled = false;
+            current_target.0 = None;
+
+            continue;
+        }
+
         // -------------------------------------------------
         // Select combat target
         // -------------------------------------------------
