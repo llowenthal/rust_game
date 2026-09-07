@@ -5,7 +5,7 @@ use crate::{
     shared::TargetableId,
 };
 
-use super::{CombatClock, CombatEncounterRegistry, ThreatTable};
+use super::{ActiveCast, CombatClock, CombatEncounterRegistry, ThreatTable};
 
 pub(crate) fn cleanup_dead_players(
     mut encounters: ResMut<CombatEncounterRegistry>,
@@ -42,14 +42,17 @@ pub(crate) fn cleanup_dead_players(
 }
 
 pub(crate) fn cleanup_dead_hostiles(
+    mut commands: Commands,
     clock: Res<CombatClock>,
     mut encounters: ResMut<CombatEncounterRegistry>,
-    mut hostiles: Query<(&TargetableId, &Health, &mut ThreatTable), With<Enemy>>,
+    mut hostiles: Query<(Entity, &TargetableId, &Health, &mut ThreatTable), With<Enemy>>,
 ) {
-    for (hostile_id, health, mut threat) in &mut hostiles {
+    for (entity, hostile_id, health, mut threat) in &mut hostiles {
         if !health.is_dead() {
             continue;
         }
+
+        commands.entity(entity).remove::<ActiveCast>();
 
         // A hostile without encounter membership has either already
         // been processed or died outside an active encounter.

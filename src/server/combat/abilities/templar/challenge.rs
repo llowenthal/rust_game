@@ -10,6 +10,8 @@ use crate::{
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
 
+use super::super::AbilityExecutionResult;
+
 const CHALLENGE_FORCED_TARGET_TICKS: u64 = 8;
 
 /// Resolves the Templar's Challenge utility ability.
@@ -25,7 +27,6 @@ pub(crate) fn resolve_challenge(
     challenger_id: &TargetableId,
     challenger_profile: &ActorProfile,
     current_target: &CurrentTarget,
-    action_state: &mut CombatActionState,
     clock: &CombatClock,
     commands: &mut Commands,
     encounters: &mut CombatEncounterRegistry,
@@ -40,13 +41,13 @@ pub(crate) fn resolve_challenge(
         ),
         (With<Combatant>, Without<Player>),
     >,
-) {
+) -> AbilityExecutionResult {
     let Some(target_id) = current_target.0 else {
-        return;
+        return AbilityExecutionResult::Invalid;
     };
 
     if target_id == *challenger_id {
-        return;
+        return AbilityExecutionResult::Invalid;
     }
 
     let Some((
@@ -60,17 +61,17 @@ pub(crate) fn resolve_challenge(
         .iter_mut()
         .find(|(_, id, _, _, _, _)| **id == target_id)
     else {
-        return;
+        return AbilityExecutionResult::Invalid;
     };
 
     if target_health.is_dead() {
-        return;
+        return AbilityExecutionResult::Invalid;
     }
 
     let Some(mut threat) = target_threat else {
         // A Combatant without a ThreatTable does not participate
         // in hostile NPC threat.
-        return;
+        return AbilityExecutionResult::Invalid;
     };
 
     // Establish encounter membership before applying the taunt.
@@ -87,8 +88,6 @@ pub(crate) fn resolve_challenge(
         CHALLENGE_FORCED_TARGET_TICKS,
     ));
 
-    action_state.consume(clock.tick);
-
     info!(
         "CHALLENGE: '{}' challenged '{}' (threat {:.1} -> {:.1}, forced until tick {})",
         challenger_profile.display_name,
@@ -97,4 +96,6 @@ pub(crate) fn resolve_challenge(
         resulting_threat,
         clock.tick + CHALLENGE_FORCED_TARGET_TICKS,
     );
+
+    AbilityExecutionResult::Activated
 }

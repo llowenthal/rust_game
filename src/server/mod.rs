@@ -17,8 +17,8 @@ use lightyear::prelude::ReplicationMetadata;
 use combat::{
     CombatClock, CombatEncounterRegistry, CombatPhase, CombatTick, CombatTickAccumulator,
     cleanup_dead_hostiles, cleanup_dead_players, cleanup_finished_combat_encounters,
-    drive_combat_ticks, execute_queued_abilities, handle_player_ability_input,
-    resolve_auto_attacks, resolve_pending_offensive_abilities,
+    complete_finished_casts, drive_combat_ticks, execute_queued_abilities,
+    handle_player_ability_input, resolve_auto_attacks, resolve_pending_offensive_abilities,
 };
 
 use crate::shared::{ProtocolPlugin, network::tick_duration};
@@ -41,7 +41,7 @@ use targeting::handle_target_requests;
 
 use world::spawn_server_arena;
 
-use enemies::spawn_initial_goblins;
+use enemies::{choose_goblin_combat_action, resolve_completed_fireballs, spawn_initial_goblins};
 
 pub use app::run;
 
@@ -108,8 +108,14 @@ impl Plugin for ServerPlugin {
             CombatTick,
             (
                 execute_queued_abilities.in_set(CombatPhase::Actions),
+                choose_goblin_combat_action.in_set(CombatPhase::Actions),
                 resolve_pending_offensive_abilities.in_set(CombatPhase::Attacks),
                 resolve_auto_attacks.in_set(CombatPhase::Attacks),
+                complete_finished_casts.in_set(CombatPhase::Timers),
+                ApplyDeferred
+                    .after(complete_finished_casts)
+                    .before(resolve_completed_fireballs),
+                resolve_completed_fireballs.in_set(CombatPhase::Effects),
                 cleanup_dead_players.in_set(CombatPhase::Cleanup),
                 cleanup_dead_hostiles.in_set(CombatPhase::Cleanup),
                 cleanup_expired_forced_targets.in_set(CombatPhase::Cleanup),

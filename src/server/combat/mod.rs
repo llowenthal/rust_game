@@ -1,11 +1,14 @@
 mod abilities;
+mod casting;
 mod clock;
+mod cooldown;
 mod damage;
 mod death;
 mod defense;
 mod encounter;
 mod engagement;
 mod melee;
+mod projectile;
 mod recovery;
 mod threat;
 
@@ -40,3 +43,11 @@ pub(crate) use damage::{
 pub(crate) use death::{
     cleanup_dead_hostiles, cleanup_dead_players, cleanup_finished_combat_encounters,
 };
+
+pub(crate) use cooldown::AbilityCooldowns;
+
+pub(crate) use casting::{
+    ActiveCast, CompletedCast, INTERRUPTED_CAST_COOLDOWN_PENALTY_TICKS, complete_finished_casts,
+};
+
+pub(crate) use projectile::{PendingSpellImpact, PendingSpellImpacts};

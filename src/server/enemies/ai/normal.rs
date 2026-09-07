@@ -4,7 +4,9 @@ use bevy::prelude::*;
 
 use crate::{
     plugins::{AutoAttackState, Health, Player},
-    server::combat::{CombatClock, CombatEncounterRegistry, ThreatTable, engage_if_hostile},
+    server::combat::{
+        ActiveCast, CombatClock, CombatEncounterRegistry, ThreatTable, engage_if_hostile,
+    },
     shared::{CurrentTarget, TargetableId},
 };
 
@@ -26,6 +28,7 @@ pub(crate) fn update_normal_enemy_ai(
         &mut AutoAttackState,
         &mut ThreatTable,
         Option<&ForcedTarget>,
+        Option<&ActiveCast>,
     )>,
 
     players: Query<(&TargetableId, &Transform, &Health), With<Player>>,
@@ -42,6 +45,7 @@ pub(crate) fn update_normal_enemy_ai(
         mut auto_attack,
         mut threat,
         forced_target,
+        active_cast,
     ) in &mut enemies
     {
         if health.is_dead() {
@@ -174,6 +178,23 @@ pub(crate) fn update_normal_enemy_ai(
         current_target.0 = Some(*target_id);
 
         ai.state = EnemyAiState::Chase;
+
+        // Casting temporarily takes control of normal movement and
+        // auto-attacking. The cast system is responsible for completing
+        // or interrupting the active ability.
+        if active_cast.is_some() {
+            velocity.x = 0.0;
+            velocity.z = 0.0;
+            auto_attack.enabled = false;
+
+            face_toward(
+                enemy_transform.translation,
+                target_transform.translation,
+                &mut rotation,
+            );
+
+            continue;
+        }
 
         // Always face the aggro target, even when standing
         // still inside melee range.

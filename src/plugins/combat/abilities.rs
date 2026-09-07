@@ -33,6 +33,11 @@ pub enum CombatActionPolicy {
 pub struct ActiveAbilityRules {
     pub recovery_policy: AbilityRecoveryPolicy,
     pub action_policy: CombatActionPolicy,
+
+    /// Number of combat ticks before this ability can be activated again.
+    ///
+    /// A value of 0 means the ability has no individual cooldown.
+    pub cooldown_ticks: u64,
 }
 
 /// Identifies a spellbook tab.
@@ -77,6 +82,12 @@ pub enum AbilityId {
     /// Templar melee Faith spender.
     Smite,
 
+    /// Utility ability.
+    Challenge,
+
+    /// Utility interrupt ability.
+    Rebuke,
+
     /// Passive chance/capability to block.
     Block,
 
@@ -86,14 +97,14 @@ pub enum AbilityId {
     /// Passive chance/capability to parry.
     Parry,
 
-    /// Utility ability.
-    Challenge,
-
     /// Healing spell.
     Heal,
 
     /// Offensive spell.
     IceBolt,
+
+    /// Enemy magical projectile attack.
+    Fireball,
 }
 
 pub struct AbilityDefinition {
@@ -127,8 +138,8 @@ impl AbilityId {
 
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
-
                     action_policy: CombatActionPolicy::DoesNotConsumeAction,
+                    cooldown_ticks: 0,
                 }),
                 faith: FaithRules::default(),
             },
@@ -145,6 +156,7 @@ impl AbilityId {
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::Offensive,
                     action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 0,
                 }),
 
                 faith: FaithRules {
@@ -165,6 +177,7 @@ impl AbilityId {
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::Offensive,
                     action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 0,
                 }),
 
                 faith: FaithRules {
@@ -184,9 +197,27 @@ impl AbilityId {
 
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
-
                     action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 50,
                 }),
+                faith: FaithRules::default(),
+            },
+
+            AbilityId::Rebuke => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::Templar,
+                kind: AbilityKind::Active,
+
+                name: "Rebuke",
+                subtext: "Interrupt",
+                description: "Interrupt the selected enemy's current interruptible ability.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 25,
+                }),
+
                 faith: FaithRules::default(),
             },
 
@@ -240,6 +271,7 @@ impl AbilityId {
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
                     action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 0,
                 }),
                 faith: FaithRules::default(),
             },
@@ -255,7 +287,26 @@ impl AbilityId {
                 active_rules: Some(ActiveAbilityRules {
                     recovery_policy: AbilityRecoveryPolicy::Offensive,
                     action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 0,
                 }),
+                faith: FaithRules::default(),
+            },
+
+            AbilityId::Fireball => AbilityDefinition {
+                id: self,
+                tab: AbilityTab::General,
+                kind: AbilityKind::Active,
+
+                name: "Fireball",
+                subtext: "4-tick cast",
+                description: "Launches a magical attack at all players on the caster's threat table.",
+
+                active_rules: Some(ActiveAbilityRules {
+                    recovery_policy: AbilityRecoveryPolicy::BypassOffensiveRecovery,
+                    action_policy: CombatActionPolicy::ConsumesAction,
+                    cooldown_ticks: 2,
+                }),
+
                 faith: FaithRules::default(),
             },
         }

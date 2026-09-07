@@ -12,7 +12,7 @@ use crate::{
     shared::EnemyKind,
 };
 
-use crate::server::combat::{CombatActionState, CombatRecovery};
+use crate::server::combat::{AbilityCooldowns, CombatActionState, CombatRecovery};
 
 /// Spawns one authoritative goblin.
 ///
@@ -47,6 +47,7 @@ pub(crate) fn spawn_goblin(
         AutoAttackState::default(),
         CombatRecovery::default(),
         CombatActionState::default(),
+        AbilityCooldowns::default(),
         NaturalWeapon {
             minimum_damage: 5.0,
             maximum_damage: 10.0,

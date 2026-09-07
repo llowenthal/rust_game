@@ -7,12 +7,13 @@ use crate::{
         Health, Player,
     },
     server::combat::{
-        CombatActionState, CombatClock, CombatEncounterRegistry, CombatRecovery, ThreatTable,
+        AbilityCooldowns, CombatActionState, CombatClock, CombatEncounterRegistry, CombatRecovery,
+        ThreatTable,
     },
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
 
-use super::{attack::toggle_auto_attack, resolve_challenge};
+use super::{AbilityExecutionResult, attack::toggle_auto_attack, resolve_challenge};
 
 /// Most recent player combat intent waiting to execute.
 ///
@@ -65,6 +66,7 @@ pub(crate) fn execute_queued_abilities(
             &Faith,
             &mut CombatRecovery,
             &mut CombatActionState,
+            &mut AbilityCooldowns,
         ),
         With<Player>,
     >,
@@ -91,6 +93,7 @@ pub(crate) fn execute_queued_abilities(
         faith,
         recovery,
         mut action_state,
+        mut cooldowns,
     ) in &mut players
     {
         let Some(ability) = queued.ability else {
@@ -116,6 +119,22 @@ pub(crate) fn execute_queued_abilities(
 
             continue;
         };
+
+        if !cooldowns.is_ready(ability, clock.tick) {
+            let remaining_ticks = cooldowns.remaining_ticks(ability, clock.tick);
+
+            info!(
+                "SERVER ABILITY: rejected {:?} because it is on cooldown \
+     (current_tick={}, ready_tick={:?}, {} ticks remaining)",
+                ability,
+                clock.tick,
+                cooldowns.ready_tick(ability),
+                remaining_ticks,
+            );
+
+            queued.ability = None;
+            continue;
+        }
 
         if definition.faith.cost > 0 && !faith.can_spend(definition.faith.cost) {
             warn!(
@@ -168,15 +187,27 @@ pub(crate) fn execute_queued_abilities(
             }
 
             AbilityId::Challenge => {
-                resolve_challenge(
+                let result = resolve_challenge(
                     player_id,
                     player_profile,
                     current_target,
-                    &mut action_state,
                     &clock,
                     &mut commands,
                     &mut encounters,
                     &mut targets,
+                );
+
+                if result == AbilityExecutionResult::Invalid {
+                    queued.ability = None;
+                    continue;
+                }
+            }
+
+            AbilityId::Rebuke => {
+                info!(
+                    "SERVER ABILITY: Rebuke executed on combat tick {} \
+             but Rebuke is not implemented yet",
+                    clock.tick,
                 );
             }
 
@@ -191,14 +222,34 @@ pub(crate) fn execute_queued_abilities(
             AbilityId::RighteousStrike | AbilityId::Smite | AbilityId::IceBolt => {
                 unreachable!("offensive abilities were already released to attack resolution");
             }
+
+            AbilityId::Fireball => {
+                unreachable!(
+                    "Fireball is an enemy ability and should not enter the player ability queue"
+                );
+            }
+
             AbilityId::Block | AbilityId::Dodge | AbilityId::Parry => {
                 unreachable!("passive abilities were already rejected above");
             }
         }
 
-        if consumes_action && ability != AbilityId::Challenge {
+        if consumes_action {
             action_state.consume(clock.tick);
         }
+
+        if rules.cooldown_ticks > 0 {
+            cooldowns.start(ability, clock.tick, rules.cooldown_ticks);
+
+            info!(
+                "SERVER COOLDOWN: started {:?} at tick {}, duration={}, ready_tick={:?}",
+                ability,
+                clock.tick,
+                rules.cooldown_ticks,
+                cooldowns.ready_tick(ability),
+            );
+        }
+
         queued.ability = None;
     }
 }

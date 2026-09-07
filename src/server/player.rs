@@ -19,6 +19,8 @@ use crate::{
     },
 };
 
+use crate::server::combat::AbilityCooldowns;
+
 use super::combat::{CombatActionState, CombatRecovery, PendingOffensiveAbility, QueuedAbility};
 
 /// Spawns an authoritative physics player when a client connects.
@@ -167,6 +169,7 @@ pub(super) fn spawn_player_for_client(
         TalentBonuses::default(),
         BuffBonuses::default(),
         TemporaryBonuses::default(),
+        AbilityCooldowns::default(),
     ));
 
     // Add authoritative physics separately so the spawn bundle
