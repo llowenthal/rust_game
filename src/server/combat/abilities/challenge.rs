@@ -1,5 +1,7 @@
 use bevy::prelude::*;
 
+use crate::server::enemies::ai::ForcedTarget;
+
 use crate::{
     plugins::{Combatant, Health, Player},
     server::combat::{
@@ -7,6 +9,8 @@ use crate::{
     },
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
+
+const CHALLENGE_FORCED_TARGET_TICKS: u64 = 8;
 
 /// Resolves the Templar's Challenge utility ability.
 ///
@@ -23,9 +27,11 @@ pub(crate) fn resolve_challenge(
     current_target: &CurrentTarget,
     action_state: &mut CombatActionState,
     clock: &CombatClock,
+    commands: &mut Commands,
     encounters: &mut CombatEncounterRegistry,
     targets: &mut Query<
         (
+            Entity,
             &TargetableId,
             &ActorProfile,
             &Health,
@@ -43,10 +49,16 @@ pub(crate) fn resolve_challenge(
         return;
     }
 
-    let Some((_, target_profile, target_health, mut target_current_target, target_threat)) =
-        targets
-            .iter_mut()
-            .find(|(id, _, _, _, _)| **id == target_id)
+    let Some((
+        target_entity,
+        _,
+        target_profile,
+        target_health,
+        mut target_current_target,
+        target_threat,
+    )) = targets
+        .iter_mut()
+        .find(|(_, id, _, _, _, _)| **id == target_id)
     else {
         return;
     };
@@ -69,13 +81,20 @@ pub(crate) fn resolve_challenge(
 
     target_current_target.0 = Some(*challenger_id);
 
+    commands.entity(target_entity).insert(ForcedTarget::new(
+        *challenger_id,
+        clock.tick,
+        CHALLENGE_FORCED_TARGET_TICKS,
+    ));
+
     action_state.consume(clock.tick);
 
     info!(
-        "CHALLENGE: '{}' challenged '{}' (threat {:.1} -> {:.1})",
+        "CHALLENGE: '{}' challenged '{}' (threat {:.1} -> {:.1}, forced until tick {})",
         challenger_profile.display_name,
         target_profile.display_name,
         previous_threat,
         resulting_threat,
+        clock.tick + CHALLENGE_FORCED_TARGET_TICKS,
     );
 }

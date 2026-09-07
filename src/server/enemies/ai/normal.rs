@@ -4,13 +4,14 @@ use bevy::prelude::*;
 
 use crate::{
     plugins::{AutoAttackState, Health, Player},
-    server::combat::{CombatEncounterRegistry, ThreatTable, engage_if_hostile},
+    server::combat::{CombatClock, CombatEncounterRegistry, ThreatTable, engage_if_hostile},
     shared::{CurrentTarget, TargetableId},
 };
 
-use super::components::{EnemyAiState, NormalEnemyAi};
+use super::components::{EnemyAiState, ForcedTarget, NormalEnemyAi};
 
 pub(crate) fn update_normal_enemy_ai(
+    clock: Res<CombatClock>,
     mut encounters: ResMut<CombatEncounterRegistry>,
 
     mut enemies: Query<(
@@ -24,6 +25,7 @@ pub(crate) fn update_normal_enemy_ai(
         &mut CurrentTarget,
         &mut AutoAttackState,
         &mut ThreatTable,
+        Option<&ForcedTarget>,
     )>,
 
     players: Query<(&TargetableId, &Transform, &Health), With<Player>>,
@@ -39,6 +41,7 @@ pub(crate) fn update_normal_enemy_ai(
         mut current_target,
         mut auto_attack,
         mut threat,
+        forced_target,
     ) in &mut enemies
     {
         if health.is_dead() {
@@ -61,7 +64,14 @@ pub(crate) fn update_normal_enemy_ai(
                 .any(|(id, _, health)| *id == *target_id && !health.is_dead())
         });
 
-        let selected_target_id = if threat.is_empty() {
+        let forced_target_id = forced_target
+            .filter(|forced| forced.is_active(clock.tick))
+            .map(|forced| forced.target)
+            .filter(|target_id| player_is_alive(*target_id, &players));
+
+        let selected_target_id = if let Some(forced_id) = forced_target_id {
+            Some(forced_id)
+        } else if threat.is_empty() {
             let proximity_target = find_nearest_player_id_in_range(
                 enemy_transform.translation,
                 ai.aggro_radius,
@@ -70,9 +80,6 @@ pub(crate) fn update_normal_enemy_ai(
 
             if let Some(player_id) = proximity_target {
                 // Proximity aggro is a real combat engagement.
-                //
-                // This establishes the encounter and gives the player
-                // the initial aggro threat before the enemy begins chasing.
                 engage_if_hostile(&mut encounters, Some(&mut threat), player_id, *enemy_id);
             }
 
@@ -209,6 +216,18 @@ pub(crate) fn update_normal_enemy_ai(
             &mut velocity,
             &mut rotation,
         );
+    }
+}
+
+pub(crate) fn cleanup_expired_forced_targets(
+    mut commands: Commands,
+    clock: Res<CombatClock>,
+    forced_targets: Query<(Entity, &ForcedTarget)>,
+) {
+    for (entity, forced_target) in &forced_targets {
+        if !forced_target.is_active(clock.tick) {
+            commands.entity(entity).remove::<ForcedTarget>();
+        }
     }
 }
 

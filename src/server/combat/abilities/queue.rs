@@ -49,6 +49,7 @@ pub(crate) struct PendingOffensiveAbility {
 /// - Utility abilities may bypass offensive recovery but can still
 ///   consume the current tick's action.
 pub(crate) fn execute_queued_abilities(
+    mut commands: Commands,
     clock: Res<CombatClock>,
 
     mut encounters: ResMut<CombatEncounterRegistry>,
@@ -70,6 +71,7 @@ pub(crate) fn execute_queued_abilities(
 
     mut targets: Query<
         (
+            Entity,
             &TargetableId,
             &ActorProfile,
             &Health,
@@ -172,6 +174,7 @@ pub(crate) fn execute_queued_abilities(
                     current_target,
                     &mut action_state,
                     &clock,
+                    &mut commands,
                     &mut encounters,
                     &mut targets,
                 );

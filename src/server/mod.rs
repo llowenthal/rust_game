@@ -25,7 +25,7 @@ use crate::shared::{ProtocolPlugin, network::tick_duration};
 
 use equipment::{handle_equip_inventory_item_requests, recalculate_character_stats};
 
-use enemies::ai::update_normal_enemy_ai;
+use enemies::ai::{cleanup_expired_forced_targets, update_normal_enemy_ai};
 
 use target_ids::TargetableIdAllocator;
 
@@ -112,6 +112,7 @@ impl Plugin for ServerPlugin {
                 resolve_auto_attacks.in_set(CombatPhase::Attacks),
                 cleanup_dead_players.in_set(CombatPhase::Cleanup),
                 cleanup_dead_hostiles.in_set(CombatPhase::Cleanup),
+                cleanup_expired_forced_targets.in_set(CombatPhase::Cleanup),
                 cleanup_finished_combat_encounters
                     .after(cleanup_dead_hostiles)
                     .in_set(CombatPhase::Cleanup),

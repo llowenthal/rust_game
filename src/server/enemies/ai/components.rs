@@ -1,6 +1,8 @@
 //src/server/enemies/ai/components.rs
 use bevy::prelude::*;
 
+use crate::shared::TargetableId;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum EnemyAiState {
     Patrol,
@@ -48,5 +50,30 @@ impl NormalEnemyAi {
 
             state: EnemyAiState::Patrol,
         }
+    }
+}
+
+pub const CHALLENGE_FORCED_TARGET_TICKS: u64 = 8;
+
+/// Temporarily forces an NPC to target a specific actor.
+///
+/// While active, normal threat-based target switching is suspended.
+/// Once `expires_tick` is reached, normal threat selection resumes.
+#[derive(Component, Debug, Clone, Copy)]
+pub(crate) struct ForcedTarget {
+    pub target: TargetableId,
+    pub expires_tick: u64,
+}
+
+impl ForcedTarget {
+    pub fn new(target: TargetableId, current_tick: u64, duration_ticks: u64) -> Self {
+        Self {
+            target,
+            expires_tick: current_tick.saturating_add(duration_ticks),
+        }
+    }
+
+    pub fn is_active(&self, current_tick: u64) -> bool {
+        current_tick < self.expires_tick
     }
 }
