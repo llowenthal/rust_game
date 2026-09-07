@@ -12,7 +12,7 @@ use crate::{
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
 
-use super::melee_attack::resolve_melee_ability_attack;
+use super::super::melee_attack::resolve_melee_ability_attack;
 
 /// Resolves a Templar Righteous Strike.
 ///

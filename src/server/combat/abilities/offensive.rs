@@ -12,9 +12,7 @@ use crate::{
     shared::{ActorProfile, CurrentTarget, TargetableId},
 };
 
-use super::righteous_strike::resolve_righteous_strike;
-
-use super::smite::resolve_smite;
+use super::{resolve_righteous_strike, resolve_smite};
 
 /// Resolves offensive abilities that were released from the
 /// action queue during CombatPhase::Actions.
